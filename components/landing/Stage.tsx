@@ -5,7 +5,18 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber"
 import { Bvh, Environment, Lightformer, OrbitControls, Preload, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import { ACTUATION, HDRI_URL, MODEL_URL, TRAVEL, ease, partName, upgradeSwitchScene, type PartName } from "../switch/model";
+import {
+    ACTUATION,
+    HDRI_URL,
+    MODEL_URL,
+    TRAVEL,
+    ease,
+    partName,
+    restPosition,
+    springPivot,
+    upgradeSwitchScene,
+    type PartName,
+} from "../switch/model";
 import { clamp01, emit, frame, pickKeyOf, story, travelFromScroll, type PickKey } from "./story";
 import { useStory } from "./useStory";
 
@@ -133,21 +144,17 @@ function buildRig(scene: THREE.Object3D): Rig {
     });
 
     const parts: Part[] = [];
-    let springPivot: THREE.Group | null = null;
+    let pivot: THREE.Group | null = null;
     let springLength = 1;
     for (const mesh of meshes) {
         const name = partName(mesh);
         let obj: THREE.Object3D = mesh;
         if (name === "spring") {
-            // Compress the spring from its bottom end: re-parent it under a pivot placed
-            // at its lower face, then scale the pivot vertically with the stem travel.
-            const box = new THREE.Box3().setFromObject(mesh);
-            springLength = box.max.y - box.min.y;
-            springPivot = new THREE.Group();
-            springPivot.position.set((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2);
-            mesh.parent!.add(springPivot);
-            springPivot.attach(mesh);
-            obj = springPivot;
+            // Scaled with the stem travel to compress from the bottom end.
+            const spring = springPivot(mesh);
+            pivot = spring.pivot;
+            springLength = spring.length;
+            obj = pivot;
         }
         mesh.geometry.computeBoundingBox();
         const material = mesh.material as THREE.MeshPhysicalMaterial;
@@ -161,7 +168,7 @@ function buildRig(scene: THREE.Object3D): Rig {
             key: pickKeyOf(name),
             obj,
             mesh,
-            rest: obj.position.clone(),
+            rest: restPosition(obj),
             offset: new THREE.Vector3(...(EXPLODE_OFFSETS[name] ?? [0, 0, 0])),
             center: mesh.geometry.boundingBox!.getCenter(new THREE.Vector3()),
             material,
@@ -171,7 +178,7 @@ function buildRig(scene: THREE.Object3D): Rig {
     }
     return {
         parts,
-        springPivot,
+        springPivot: pivot,
         springLength,
         anim: { key: 0, glow: 0, explode: 0, scroll: 0 },
         dims: parts.map(() => 0),
