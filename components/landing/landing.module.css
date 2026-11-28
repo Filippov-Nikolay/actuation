@@ -1,0 +1,603 @@
+/* Layers, back to front: page color, the visitor's giant letter, the 3D canvas, HTML. */
+
+.page {
+    --ink: #17161a;
+    --muted: #6d6a73;
+    --accent: #6638cc;
+    --accent-soft: #e3dbf6;
+    --gutter: clamp(20px, 5vw, 88px);
+    --mono: var(--font-plex-mono), ui-monospace, monospace;
+    color: var(--ink);
+    font-family: var(--font-manrope), system-ui, sans-serif;
+}
+
+.bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background: var(--bg, #f2f0ec);
+}
+
+.letterLayer {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 100svh;
+    z-index: 1;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.bigLetter {
+    position: absolute;
+    right: 8vw;
+    bottom: -6svh;
+    font-size: min(92svh, 62vw);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.06em;
+    color: #e6e2db;
+    animation: letterIn 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes letterIn {
+    from {
+        opacity: 0;
+        transform: translateY(4%) scale(0.96);
+    }
+}
+
+.canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+}
+
+.content {
+    position: relative;
+    z-index: 3;
+    pointer-events: none; /* let the canvas receive hover and drag; controls opt back in */
+}
+
+.content button,
+.content input {
+    pointer-events: auto;
+}
+
+.sound {
+    position: fixed;
+    top: 20px;
+    right: var(--gutter);
+    z-index: 4;
+    padding: 8px 14px;
+    border: 1px solid color-mix(in srgb, var(--fg, #17161a) 25%, transparent);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--fg, #17161a);
+    font: 500 13px/1 var(--mono);
+    cursor: pointer;
+    transition: border-color 200ms;
+}
+
+.sound[aria-pressed="true"] {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+/* ---- Shared type ---------------------------------------------------------------- */
+
+.kicker {
+    margin-bottom: 18px;
+    color: var(--muted);
+    font: 500 13px/1.4 var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.title {
+    font-size: clamp(48px, 7.4vw, 116px);
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+}
+
+.lead {
+    margin-top: 24px;
+    max-width: 22ch;
+    font-size: clamp(19px, 1.7vw, 26px);
+    line-height: 1.35;
+    color: #3b3940;
+}
+
+.h2 {
+    font-size: clamp(34px, 4.4vw, 64px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.035em;
+}
+
+.caret {
+    display: inline-block;
+    width: 3px;
+    height: 1.1em;
+    margin-left: 4px;
+    vertical-align: -0.15em;
+    background: var(--accent);
+    animation: blink 1.05s steps(1) infinite;
+}
+
+@keyframes blink {
+    50% {
+        opacity: 0;
+    }
+}
+
+.visible {
+    opacity: 1 !important;
+    transform: none !important;
+}
+
+/* ---- 1. Hero -------------------------------------------------------------------- */
+
+.hero {
+    display: flex;
+    align-items: center;
+    min-height: 100svh;
+    padding: 0 var(--gutter);
+}
+
+.heroText {
+    width: min(46vw, 640px);
+}
+
+.typedLine {
+    display: flex;
+    align-items: center;
+    min-height: 64px;
+    margin-top: 44px;
+    font: 500 clamp(22px, 2.2vw, 32px) / 1 var(--mono);
+}
+
+.prompt {
+    padding: 14px 22px;
+    border: 1.5px solid var(--ink);
+    border-radius: 999px;
+    font-size: 0.62em;
+    letter-spacing: 0.02em;
+}
+
+.typed {
+    white-space: pre;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+.scrollHint {
+    margin-top: 28px;
+    color: var(--muted);
+    font: 500 14px/1 var(--mono);
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 500ms 200ms, transform 500ms 200ms;
+}
+
+/* Big holdable key, only where there is no physical keyboard. */
+.touchKey {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: 96px;
+    height: 96px;
+    margin-top: 24px;
+    border: none;
+    border-radius: 22px;
+    background: var(--accent);
+    color: #fff;
+    font: 800 38px/1 var(--font-manrope), sans-serif;
+    box-shadow: 0 6px 0 #3f1f8a;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    transition: transform 60ms, box-shadow 60ms;
+}
+
+.touchKey small {
+    font: 500 10px/1 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    opacity: 0.8;
+}
+
+.touchKey:active {
+    transform: translateY(5px);
+    box-shadow: 0 1px 0 #3f1f8a;
+}
+
+@media (pointer: coarse) {
+    .touchKey {
+        display: flex;
+    }
+}
+
+/* ---- Pinned scenes ------------------------------------------------------------- */
+
+.press {
+    height: 360svh;
+}
+
+.explode {
+    height: 340svh;
+    color: var(--fg, #17161a);
+}
+
+.sticky {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    padding: 0 var(--gutter);
+}
+
+/* ---- 2. Press ------------------------------------------------------------------ */
+
+.pressText {
+    position: absolute;
+    top: 50%;
+    left: var(--gutter);
+    width: min(32vw, 440px);
+    transform: translateY(-50%);
+}
+
+.pressCaption {
+    font-size: clamp(28px, 3.2vw, 46px);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    animation: captionIn 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes captionIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+}
+
+.signal {
+    display: flex;
+    align-items: center;
+    height: 56px;
+    margin-top: 36px;
+    font: 500 40px/1 var(--mono);
+}
+
+.signalLetter {
+    opacity: 0;
+    transform: scale(0.6);
+    transition: opacity 120ms, transform 160ms cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.scale {
+    position: absolute;
+    top: 22svh;
+    right: var(--gutter);
+    height: 56svh;
+    width: 150px;
+}
+
+.scaleTrack {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 1px;
+    height: 100%;
+    background: color-mix(in srgb, var(--ink) 22%, transparent);
+}
+
+.scaleIndicator {
+    position: absolute;
+    inset: 0;
+    will-change: transform;
+}
+
+.scaleIndicator span {
+    position: absolute;
+    top: -6px;
+    left: -6px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 5px var(--accent-soft);
+}
+
+.mark {
+    position: absolute;
+    right: 18px;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font: 500 12px/1 var(--mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.mark::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: -18px;
+    width: 10px;
+    height: 1px;
+    background: currentColor;
+}
+
+.markAccent {
+    color: var(--accent);
+}
+
+/* ---- 3. Explode ----------------------------------------------------------------- */
+
+.explodeText {
+    position: absolute;
+    top: 18svh;
+    left: var(--gutter);
+    width: min(30vw, 420px);
+}
+
+.explodeText .kicker {
+    color: color-mix(in srgb, var(--fg, #17161a) 60%, transparent);
+}
+
+.exploreHint {
+    margin-top: 22px;
+    font: 500 14px/1.4 var(--mono);
+    color: color-mix(in srgb, var(--fg, #17161a) 65%, transparent);
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 400ms, transform 400ms;
+}
+
+.partCard {
+    position: absolute;
+    left: var(--gutter);
+    bottom: 14svh;
+    width: min(30vw, 400px);
+    padding: 22px 24px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(8px);
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 260ms, transform 260ms;
+}
+
+.partTitle {
+    margin-bottom: 8px;
+    color: #b79cff;
+    font: 600 13px/1 var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.partText {
+    font-size: 17px;
+    line-height: 1.45;
+}
+
+.resetView {
+    position: absolute;
+    right: var(--gutter);
+    bottom: 8svh;
+    padding: 12px 18px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: 500 13px/1 var(--mono);
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 300ms, border-color 200ms;
+}
+
+.resetView:not(.visible) {
+    pointer-events: none;
+}
+
+.resetView:hover {
+    border-color: rgba(255, 255, 255, 0.6);
+}
+
+/* ---- 4. Finale ------------------------------------------------------------------ */
+
+.finale {
+    display: flex;
+    align-items: center;
+    min-height: 100svh;
+    padding: 12svh var(--gutter);
+}
+
+.finaleInner {
+    width: min(52vw, 680px);
+}
+
+.field {
+    width: 100%;
+    margin-top: 36px;
+    padding: 14px 0;
+    border: none;
+    border-bottom: 2px solid var(--ink);
+    outline: none;
+    background: transparent;
+    color: var(--ink);
+    font: 500 clamp(24px, 2.6vw, 36px) / 1.2 var(--mono);
+    caret-color: var(--accent);
+}
+
+.field::placeholder {
+    color: #b3afb8;
+}
+
+.field:focus {
+    border-color: var(--accent);
+}
+
+.strip {
+    position: relative;
+    height: 44px;
+    margin-top: 28px;
+    border-radius: 8px;
+    background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(23, 22, 26, 0.06) calc(10% - 1px) 10%);
+}
+
+.stroke {
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    border-radius: 3px;
+    background: var(--accent);
+    animation: strokeIn 220ms ease-out;
+}
+
+.strokeErase {
+    background: #c9b8f0;
+}
+
+@keyframes strokeIn {
+    from {
+        transform: scaleY(0.2);
+        opacity: 0;
+    }
+}
+
+.playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--ink);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 28px;
+}
+
+.primary,
+.secondary {
+    padding: 14px 22px;
+    border-radius: 999px;
+    font: 600 15px/1 var(--font-manrope), sans-serif;
+    cursor: pointer;
+    transition: opacity 200ms, background 200ms;
+}
+
+.primary {
+    border: none;
+    background: var(--accent);
+    color: #fff;
+}
+
+.secondary {
+    border: 1.5px solid var(--ink);
+    background: transparent;
+    color: var(--ink);
+}
+
+.primary:disabled,
+.secondary:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.outro {
+    margin-top: 40px;
+    font-size: clamp(20px, 1.8vw, 26px);
+    line-height: 1.35;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 600ms, transform 600ms;
+}
+
+/* ---- Portrait: text stacked above a centered model ------------------------------ */
+
+@media (orientation: portrait) {
+    .hero {
+        align-items: flex-start;
+        padding-top: 13svh;
+    }
+
+    .heroText,
+    .finaleInner {
+        width: 100%;
+    }
+
+    /* Keep the hint above the on-screen key, clear of the model below. */
+    .heroText {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .typedLine {
+        margin-top: 28px;
+    }
+
+    .scrollHint {
+        order: 1;
+        margin-top: 12px;
+    }
+
+    .touchKey {
+        order: 2;
+    }
+
+    .bigLetter {
+        right: 50%;
+        transform: translateX(50%);
+        font-size: 70svh;
+        bottom: -4svh;
+    }
+
+    .pressText,
+    .explodeText {
+        top: 11svh;
+        width: calc(100% - 2 * var(--gutter) - 40px);
+        transform: none;
+    }
+
+    .scale {
+        top: 44svh;
+        height: 40svh;
+        width: 24px;
+    }
+
+    .mark {
+        display: none;
+    }
+
+    .partCard {
+        width: calc(100% - 2 * var(--gutter));
+        bottom: 6svh;
+    }
+
+    .resetView {
+        top: 64px;
+        bottom: auto;
+    }
+
+    .finale {
+        align-items: flex-start;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .caret {
+        animation: none;
+    }
+}
