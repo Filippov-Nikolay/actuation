@@ -1,0 +1,20 @@
+{
+  "version": "0.2",
+  "language": "en",
+  "words": [
+    "GLTF",
+    "GLTFLoader",
+    "HDRI",
+    "Lightformer",
+    "Lightformers",
+    "frameloop",
+    "softboxes",
+    "drei",
+    "dpr",
+    "Bvh",
+    "Polyhaven",
+    "nylon",
+    "POM"
+  ],
+  "ignorePaths": ["node_modules", ".next", "package-lock.json", "public"]
+}

@@ -1,0 +1,7 @@
+# Normalize line endings for every text file.
+* text=auto eol=lf
+
+# Binary assets: never diff or merge as text.
+*.glb binary
+*.hdr binary
+*.ico binary
