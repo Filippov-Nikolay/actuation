@@ -1,0 +1,8 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: #16171b;
+  color: #c9cad0;
+  font-family: var(--font-geist-sans), Arial, sans-serif;
+  overflow: hidden;
+}
