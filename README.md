@@ -1,8 +1,30 @@
 # Switch Model
 
-Interactive 3D viewer for a mechanical keyboard switch, built with Next.js and
-React Three Fiber. Hovering the model plays an exploded-view animation; dragging
-orbits the camera.
+Interactive landing about a single keystroke, "До первой буквы" (Before the first
+letter), built with Next.js and React Three Fiber around a 3D mechanical keyboard
+switch.
+
+| Route | What it is |
+| --- | --- |
+| `/switch` | The landing (`/` redirects here) |
+| `/viewer` | Bare model viewer: hover to explode, drag to orbit |
+
+## The story
+
+1. **One letter.** Press any key: the stem goes down while the key is held and
+   returns on release; the typed letter appears beside a caret and, huge, behind
+   the model. Touch devices get a large holdable on-screen key.
+2. **One press, frozen.** A scroll-pinned scene maps scroll to stem travel. The
+   housings turn see-through ("x-ray") so the spring and contacts can be followed.
+   A scale marks rest, actuation (2 mm) and full travel (4 mm); the visitor's
+   letter appears exactly at actuation, while the key is still moving.
+3. **Teardown.** The switch explodes along its vertical axis on a graphite
+   backdrop. Hover or tap a part to isolate it; drag to orbit (mouse only).
+4. **Your rhythm.** Type a phrase: every keystroke becomes a bar (width = hold
+   time, gap = pause). "Воспроизвести" replays the exact rhythm on the 3D switch.
+
+Sound is synthesized with WebAudio (distinct press and release clicks) and is off
+until enabled.
 
 ## Getting started
 
@@ -17,8 +39,13 @@ Other scripts: `npm run build`, `npm start`, `npm run lint`.
 
 | Path | Purpose |
 | --- | --- |
-| `components/SwitchViewer.tsx` | Scene setup, materials, exploded-view animation, camera rig |
-| `app/page.tsx` | Full-screen page hosting the viewer and the CSS vignette |
+| `components/switch/model.ts` | Shared model setup: physical materials, normal and z-fighting fixes, switch dimensions |
+| `components/landing/Landing.tsx` | Landing markup, keyboard and scroll handling |
+| `components/landing/Stage.tsx` | The single 3D canvas: camera choreography, press, x-ray, explode, part picking |
+| `components/landing/Finale.tsx` | Rhythm recording, strip and replay |
+| `components/landing/story.ts` | Shared mutable story state read by the 3D scene every frame |
+| `components/landing/sound.ts` | Synthesized switch sounds |
+| `components/SwitchViewer.tsx` | The standalone viewer at `/viewer` |
 | `public/models/switch.glb` | Switch model exported from Blender |
 | `public/hdri/studio.hdr` | Studio environment map used for lighting and reflections |
 
@@ -31,17 +58,23 @@ Other scripts: `npm run build`, `npm start`, `npm run lint`.
 - **Geometry fixes.** Exported normals are smoothed across hard edges, so they are
   recomputed with a 40 degree crease angle. A few faces of neighboring parts are
   exactly coplanar; the housings get a small `polygonOffset` to prevent z-fighting.
-- **Exploded view.** Offsets per part live in `EXPLODE_OFFSETS`. An invisible hit
-  box sized to the exploded model keeps the animation from flickering when the
-  cursor falls into a gap between parts.
+- **One canvas, scripted camera.** HTML owns typography, input and scrolling; one
+  fixed, transparent canvas sits between the page background and the text. Scroll
+  progress of each pinned section is written to a plain mutable object
+  (`story.ts`) that the scene reads in `useFrame`, so scrolling and typing never
+  re-render React. The camera blends between per-scene poses and shifts the model
+  beside the text with a film offset instead of moving it in world space.
+- **Mechanics.** Travel and actuation follow the MX standard (4 mm / 2 mm) scaled
+  to the model. The spring is re-parented under a pivot at its lower face and
+  compressed with the stem.
 
 ## Performance notes
 
-Measured on integrated Intel Iris Xe at 1400x900, device pixel ratio 1.5: about
-13 ms per frame.
+Measured for the viewer on integrated Intel Iris Xe at 1400x900, device pixel
+ratio 1.5: about 13 ms per frame. The landing uses the same setup.
 
 - `frameloop="demand"`: frames are rendered only while something changes
-  (orbit, explode animation, hover). An idle scene costs nothing.
+  (scroll, key press, orbit, animation). An idle page costs nothing.
 - The shadow map is re-rendered only while parts move.
 - The transmission pass renders at half resolution; the housing is frosted, so
   the difference is not visible.
@@ -52,6 +85,8 @@ Measured on integrated Intel Iris Xe at 1400x900, device pixel ratio 1.5: about
   (`<Preload all />`).
 
 ## Credits
+
+- Fonts: Manrope and IBM Plex Mono (Google Fonts, SIL Open Font License).
 
 - Environment map: [Studio Small 09](https://polyhaven.com/a/studio_small_09)
   by Poly Haven, licensed CC0.

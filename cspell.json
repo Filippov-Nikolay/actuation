@@ -14,7 +14,12 @@
     "Bvh",
     "Polyhaven",
     "nylon",
-    "POM"
+    "POM",
+    "Manrope",
+    "WebAudio",
+    "xray",
+    "thock",
+    "MX"
   ],
   "ignorePaths": ["node_modules", ".next", "package-lock.json", "public"]
 }
