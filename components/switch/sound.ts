@@ -59,3 +59,9 @@ function click(freq: number, q: number, gain: number, decay: number, body: numbe
 
 export const playPress = () => click(2400, 1.2, 0.55, 0.035, 0.35);
 export const playRelease = () => click(4200, 2.5, 0.3, 0.022, 0);
+
+/** The housing latches seating: a short, dry, louder "tak" with a firm body. */
+export const playSnap = () => {
+    click(1800, 0.9, 0.9, 0.05, 0.6);
+    click(5200, 3, 0.25, 0.015, 0);
+};
