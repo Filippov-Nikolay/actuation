@@ -60,6 +60,32 @@ const DEPTH_BACKED = new Set<PartName>(["upper housing", "housing base"]);
 // Creased-normal threshold: edges sharper than this stay hard, flatter ones are smoothed.
 const CREASE_ANGLE = THREE.MathUtils.degToRad(40);
 
+/**
+ * Rest position of a part, captured on first use. Rigs can be rebuilt on the same scene
+ * (StrictMode double effects, HMR, remounts); reading `position` then would bake an
+ * already displaced pose into the rest state and double every offset.
+ */
+export const restPosition = (obj: THREE.Object3D): THREE.Vector3 => (obj.userData.rest ??= obj.position.clone());
+
+/**
+ * Wraps the spring in a pivot placed at its lower face, so scaling the pivot on y
+ * compresses the spring from the bottom like a real one. Idempotent: a second call
+ * returns the existing pivot instead of nesting another.
+ */
+export function springPivot(mesh: THREE.Mesh): { pivot: THREE.Group; length: number } {
+    const parent = mesh.parent!;
+    if (parent.userData.springPivot) return { pivot: parent as THREE.Group, length: parent.userData.length };
+    mesh.updateWorldMatrix(true, false);
+    const box = new THREE.Box3().setFromObject(mesh);
+    const pivot = new THREE.Group();
+    pivot.userData.springPivot = true;
+    pivot.userData.length = box.max.y - box.min.y;
+    pivot.position.set((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2);
+    parent.add(pivot);
+    pivot.attach(mesh);
+    return { pivot, length: pivot.userData.length };
+}
+
 /** Smoothstep easing. */
 export const ease = (t: number) => t * t * (3 - 2 * t);
 
