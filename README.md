@@ -6,8 +6,36 @@ switch.
 
 | Route | What it is |
 | --- | --- |
-| `/switch` | The landing (`/` redirects here) |
+| `/actuation` | "Точка срабатывания", one press seen from outside and inside (`/` redirects here on this branch) |
+| `/switch` | "До первой буквы", the scroll-driven landing |
 | `/viewer` | Bare model viewer: hover to explode, drag to orbit |
+
+## VIOLET 01 — "Точка срабатывания"
+
+A restrained, industrial-design page on graphite: one press shown at once from the
+outside and from inside the housing.
+
+1. **Two cameras, one press.** A large, motionless assembled switch, and a small macro
+   window on the two gold contact pads with a dashed callout to their place on the
+   housing. Holding Space (or the outlined on-screen SPACE key) moves the stem in both
+   views; at the actuation point the moving leaf closes the gap and "Контакт замкнут"
+   lights up. Releasing opens it again.
+2. **Into the mechanism.** Scrolling grows the macro window to fill the screen, a
+   light slides across the bend, then the camera rides out with the leaf through the
+   side of the housing and pulls back to the vertical teardown, gold contact on the
+   right.
+3. **Engineering catalog.** Four rows (stem, housing, spring, contact group); picking
+   one turns the camera to that part and dims the rest.
+4. **Ad frame.** The assembled switch on a matte graphite plane next to "VIOLET 01".
+
+The GLB stores the contact group as one mesh, but it consists of four loose pieces:
+the fixed leaf, the moving leaf and a pad on each. `contactLeaves.ts` splits it by
+connected components, measures the pad gap (about 0.2 mm) and hinges the moving leaf
+at its root so a ~1.3 degree bend closes the gap exactly. In the macro view the stem's
+own leg is what holds the leaf open at rest, as in a real MX-style switch.
+
+A single driver advances the press once per frame so both views always show the same
+moment; like VIOLET / 01, all shots render through drei `<View>`s on one canvas.
 
 ## The story
 
@@ -44,7 +72,9 @@ Other scripts: `npm run build`, `npm start`, `npm run lint`.
 | `components/landing/Stage.tsx` | The single 3D canvas: camera choreography, press, x-ray, explode, part picking |
 | `components/landing/Finale.tsx` | Rhythm recording, strip and replay |
 | `components/landing/story.ts` | Shared mutable story state read by the 3D scene every frame |
-| `components/landing/sound.ts` | Synthesized switch sounds |
+| `components/actuation/` | "Точка срабатывания": shots, press driver, contact leaf split, page |
+| `components/switch/instance.ts` | Independent switch copies for multi-shot pages (shared geometry, own materials) |
+| `components/switch/sound.ts` | Synthesized switch sounds (press, release, latch snap) |
 | `components/SwitchViewer.tsx` | The standalone viewer at `/viewer` |
 | `public/models/switch.glb` | Switch model exported from Blender |
 | `public/hdri/studio.hdr` | Studio environment map used for lighting and reflections |
