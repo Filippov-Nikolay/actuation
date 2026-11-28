@@ -6,8 +6,28 @@ switch.
 
 | Route | What it is |
 | --- | --- |
-| `/switch` | The landing (`/` redirects here) |
+| `/esc` | ESC ROOM, a quest inside one key (`/` redirects here on this branch) |
+| `/switch` | "До первой буквы", the scroll-driven landing |
 | `/viewer` | Bare model viewer: hover to explode, drag to orbit |
+
+## ESC ROOM
+
+1. **A strange window.** A system window says "press Esc to exit". The dark frame
+   around the screen is really the latch loop of the switch's top housing; the
+   "desktop" inside it is a self-lit plane in the 2.4:1 opening.
+2. **The reveal.** Esc (or the close box) collapses the window, the caret stays
+   hanging, and the camera slides sideways along a spline so the near edge of the
+   frame overlaps the far one before it pulls out to the exploded switch.
+3. **Hold to assemble.** Holding the button (or Space) brings the parts together in
+   order: contact leaf, spring, cover, stem. Releasing eases them apart. The last
+   stretch resists, holds still for a beat, then the latches snap ("tak") and an
+   Esc keycap, the only extra 3D part, drops onto the stem.
+4. **The real Esc.** Pressing Esc again depresses the keycap and closes the whole
+   page like one window, landing on a home screen (a stand-in for the portfolio
+   main page) where a small violet Esc key leads back inside.
+
+On portrait screens the opening only spans a band, so the rest is masked until the
+camera moves; otherwise the trick would show before the reveal.
 
 ## The story
 
@@ -44,7 +64,8 @@ Other scripts: `npm run build`, `npm start`, `npm run lint`.
 | `components/landing/Stage.tsx` | The single 3D canvas: camera choreography, press, x-ray, explode, part picking |
 | `components/landing/Finale.tsx` | Rhythm recording, strip and replay |
 | `components/landing/story.ts` | Shared mutable story state read by the 3D scene every frame |
-| `components/landing/sound.ts` | Synthesized switch sounds |
+| `components/esc/` | ESC ROOM: quest state, 3D stage and camera director, desktop texture, procedural keycap |
+| `components/switch/sound.ts` | Synthesized switch sounds (press, release, latch snap) |
 | `components/SwitchViewer.tsx` | The standalone viewer at `/viewer` |
 | `public/models/switch.glb` | Switch model exported from Blender |
 | `public/hdri/studio.hdr` | Studio environment map used for lighting and reflections |
