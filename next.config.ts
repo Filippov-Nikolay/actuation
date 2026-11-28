@@ -4,8 +4,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   async redirects() {
-    // The landing is the entry point; the bare model viewer lives at /viewer.
-    return [{ source: "/", destination: "/switch", permanent: false }];
+    // On this branch ESC ROOM is the entry point; /switch and /viewer stay reachable.
+    return [{ source: "/", destination: "/esc", permanent: false }];
   },
 };
 
