@@ -3,12 +3,10 @@
 import { Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Bvh, Environment, Lightformer, OrbitControls, Preload, useGLTF } from "@react-three/drei";
-import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import { HDRI_URL, MODEL_URL, ease, partName, upgradeSwitchScene } from "./switch/model";
 
-const MODEL_URL = "/models/switch.glb";
-const HDRI_URL = "/hdri/studio.hdr";
 const BACKDROP = "#16171b";
 
 // Per-part displacement in the exploded view. The base stays put, everything else lifts off.
@@ -20,69 +18,6 @@ const EXPLODE_OFFSETS: Record<string, [number, number, number]> = {
     Stem: [0, 1.9, 0],
 };
 const EXPLODE_TOP = 1.9; // how far the topmost part travels; sizes the hover hit zone
-
-// Physically based replacements for the flat materials exported from Blender.
-// `base` is the material color stored in the GLB.
-const MATERIALS: Record<string, (base: THREE.Color) => THREE.Material> = {
-    // Bottom housing: opaque nylon, semi-matte.
-    "housing base": (base) =>
-        new THREE.MeshPhysicalMaterial({
-            color: base,
-            roughness: 0.42,
-            specularIntensity: 0.6,
-            ior: 1.53,
-        }),
-    // Stem: dense POM with a soft sheen.
-    Stem: (base) =>
-        new THREE.MeshPhysicalMaterial({
-            color: base,
-            roughness: 0.3,
-            specularIntensity: 0.7,
-            ior: 1.48,
-        }),
-    // Top housing: frosted smoke polycarbonate. The high roughness blurs whatever is
-    // seen through it, so the internals read as soft shapes instead of shimmering
-    // refractions while the camera moves.
-    "upper housing": () =>
-        new THREE.MeshPhysicalMaterial({
-            color: "#c4c7cd",
-            transmission: 0.97, // a little light scatters in the shell itself, keeping it gray rather than black
-            thickness: 0.3,
-            roughness: 0.36,
-            ior: 1.55,
-            attenuationColor: "#a3a6ad",
-            attenuationDistance: 1.2,
-            specularIntensity: 0.5,
-        }),
-    // Contact leaves: gold plating.
-    "Gold cross point": () =>
-        new THREE.MeshPhysicalMaterial({
-            color: "#f3c766",
-            metalness: 1,
-            roughness: 0.24,
-            envMapIntensity: 2.2, // a dark backdrop leaves little to reflect, so boost the environment
-            anisotropy: 0.4,
-        }),
-    // Spring: polished stainless steel.
-    spring: () =>
-        new THREE.MeshPhysicalMaterial({
-            color: "#c9ccd1",
-            metalness: 1,
-            roughness: 0.14,
-        }),
-};
-
-// GLTFLoader sanitizes node names (spaces become "_"); map them back to the Blender names.
-const partName = (o: THREE.Object3D) => o.name.replace(/_/g, " ");
-
-// Parts pushed back in depth where they share a plane with a neighbor (see polygonOffset below).
-const DEPTH_BACKED = new Set(["upper housing", "housing base"]);
-
-// Creased-normal threshold: edges sharper than this stay hard, flatter ones are smoothed.
-const CREASE_ANGLE = THREE.MathUtils.degToRad(40);
-
-// Smoothstep easing shared by the part animation and the camera rig.
-const ease = (t: number) => t * t * (3 - 2 * t);
 
 type Part = { obj: THREE.Object3D; base: THREE.Vector3; offset: THREE.Vector3 };
 
@@ -111,38 +46,7 @@ function SwitchModel({ progressRef }: { progressRef: React.RefObject<number> }) 
     }, [scene]);
 
     useLayoutEffect(() => {
-        scene.traverse((o) => {
-            const mesh = o as THREE.Mesh;
-            if (!mesh.isMesh) return;
-            mesh.castShadow = true;
-            mesh.receiveShadow = true;
-
-            // The exported normals are smoothed across hard edges, which smears shading over
-            // flat faces. Recompute them so only edges below CREASE_ANGLE are smoothed.
-            // Vertex colors in the file are plain white and only cost bandwidth, so drop them.
-            const geo = mesh.geometry.clone();
-            geo.deleteAttribute("color");
-            geo.deleteAttribute("color_1");
-            mesh.geometry = toCreasedNormals(geo, CREASE_ANGLE);
-
-            const make = MATERIALS[partName(mesh)];
-            if (!make) return;
-            const src = mesh.material as THREE.MeshStandardMaterial;
-            const mat = make(src.color.clone()) as THREE.MeshPhysicalMaterial;
-            // Match the source (double-sided) so inner housing walls stay visible, but cast
-            // shadows from back faces only to avoid self-shadowing acne on front faces.
-            mat.side = THREE.DoubleSide;
-            mat.shadowSide = THREE.BackSide;
-            // Some faces are exactly coplanar: the stem's top plate with the housing top, and
-            // the contact leaves with the inner base wall. Without an offset they z-fight while
-            // orbiting. Nudge the housings back so the stem and contacts always win.
-            if (DEPTH_BACKED.has(partName(mesh))) {
-                mat.polygonOffset = true;
-                mat.polygonOffsetFactor = 1;
-                mat.polygonOffsetUnits = 2;
-            }
-            mesh.material = mat;
-        });
+        upgradeSwitchScene(scene);
 
         // The shadow map is re-rendered only while parts move (see useFrame), not every frame.
         const { shadowMap } = get().gl;
