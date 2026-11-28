@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ACTUATION } from "../switch/model";
 import Finale from "./Finale";
-import { playPress, playRelease, setSoundEnabled } from "./sound";
+import { playPress, playRelease, setSoundEnabled } from "../switch/sound";
 import Stage from "./Stage";
 import { clamp01, emit, frame, story, travelFromScroll, type PickKey } from "./story";
 import { useStory } from "./useStory";
