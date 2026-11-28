@@ -6,8 +6,35 @@ switch.
 
 | Route | What it is |
 | --- | --- |
-| `/switch` | The landing (`/` redirects here) |
+| `/violet` | VIOLET / 01, a product campaign page (`/` redirects here on this branch) |
+| `/switch` | "До первой буквы", the scroll-driven landing |
 | `/viewer` | Bare model viewer: hover to explode, drag to orbit |
+
+## VIOLET / 01
+
+A launch page for a violet mechanical switch, staged like product photography.
+
+1. **The object and an impossible shadow.** The exploded switch floats over a milk
+   floor, yet the floor carries one soft keycap-shaped shadow (a canvas mask). The
+   pointer gently moves the camera.
+2. **The press makes a poster.** Holding Space (or a finger on the scene) assembles
+   the parts, gold leaf first and stem last; the fake shadow hands over to the real
+   one. At the bottom the camera drops to floor level, violet fills the screen and
+   a full-screen poster opens. Where the pointer was at the press sets the poster's
+   key light (left and low: dark body, long shadow; up and right: lit facets and
+   gold). "Сохранить постер" downloads it as a PNG with its typography.
+3. **Three macro shots on scroll.** Spring arcs that resolve into a spiral and get
+   compressed by the stem; the gold leaf alone in a narrow "jewelry" frame, turning
+   edge-on with one glint; the housing from straight above, cover and base parting
+   along one axis.
+4. **Contact sheet.** Three prints: the overview, the spring macro and the visitor's
+   own poster (or an empty slot with "Поставить свет").
+
+One fixed canvas renders every shot through drei `<View>`s, each tracking its DOM
+element, so the page needs a single WebGL context. Each shot clones a prepared
+master switch (shared geometry, own materials). The canvas is cleared manually every
+frame because `preserveDrawingBuffer` (needed to save the poster) disables the
+browser's implicit clear.
 
 ## The story
 
@@ -44,7 +71,8 @@ Other scripts: `npm run build`, `npm start`, `npm run lint`.
 | `components/landing/Stage.tsx` | The single 3D canvas: camera choreography, press, x-ray, explode, part picking |
 | `components/landing/Finale.tsx` | Rhythm recording, strip and replay |
 | `components/landing/story.ts` | Shared mutable story state read by the 3D scene every frame |
-| `components/landing/sound.ts` | Synthesized switch sounds |
+| `components/violet/` | VIOLET / 01: shots, shared state, keycap shadow mask, page |
+| `components/switch/sound.ts` | Synthesized switch sounds (press, release, latch snap) |
 | `components/SwitchViewer.tsx` | The standalone viewer at `/viewer` |
 | `public/models/switch.glb` | Switch model exported from Blender |
 | `public/hdri/studio.hdr` | Studio environment map used for lighting and reflections |
