@@ -10,10 +10,22 @@ switch.
 | `/switch` | "До первой буквы", the scroll-driven landing |
 | `/viewer` | Bare model viewer: hover to explode, drag to orbit |
 
-## VIOLET 01 — "Точка срабатывания"
+## N°01 — "Точка срабатывания" (monochrome edition)
 
-A restrained, industrial-design page on graphite: one press shown at once from the
-outside and from inside the housing.
+A strict, premium black-and-white page: one press shown at once from the outside and
+from inside the housing. This branch restyles the graphite/violet version from
+`feat/actuation`; the mechanics are the same.
+
+- **Palette:** ink `#0B0B0C`, paper `#ECEBE7` and greys only. The switch itself is
+  re-materialed in monochrome: ivory stem, satin graphite base, piano-black cover with
+  a clearcoat, steel spring, polished light-metal contacts.
+- **Light:** neutral white only. Long strip softboxes draw the glossy cover as thin
+  white lines; there is no warm accent.
+- **Rhythm:** ink hero and macro, an inverted paper catalog where unpicked parts fade
+  into the paper, and an ink final plate with a light-weight "N°01".
+- **Details:** a hairline plate frame with corner marks (difference-blended so it
+  reads on ink and on paper), viewfinder corners on the macro window, and a SPACE key
+  that inverts to white while held.
 
 1. **Two cameras, one press.** A large, motionless assembled switch, and a small macro
    window on the two gold contact pads with a dashed callout to their place on the

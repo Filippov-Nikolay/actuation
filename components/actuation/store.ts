@@ -16,9 +16,20 @@ export const act = {
     closed: false,
     /** Scroll progress through the pinned hero, 0..1: window expands, then the camera pulls out. */
     hero: 0,
+    /** Scroll progress through the pinned final plate, 0..1: drives the turntable. */
+    ad: 0,
+    /** The final plate fills the screen, so Space presses the switch there too. */
+    adActive: false,
     /** Contact pad position in the main shot, in viewport pixels, for the callout line. */
     anchor: { x: 0, y: 0, ok: false },
     picked: null as CatalogKey | null,
+    /** Catalog part centers projected into the catalog view, 0..1 from its top-left corner. */
+    markers: {
+        stem: { x: 0, y: 0, ok: false },
+        housing: { x: 0, y: 0, ok: false },
+        spring: { x: 0, y: 0, ok: false },
+        contacts: { x: 0, y: 0, ok: false },
+    } as Record<CatalogKey, { x: number; y: number; ok: boolean }>,
     portrait: false,
 };
 

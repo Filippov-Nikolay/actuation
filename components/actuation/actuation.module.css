@@ -1,15 +1,19 @@
+/* Monochrome edition: ink, paper and greys only. Form comes from light and hairlines. */
+
 .page {
-    --graphite: #191b1f;
-    --white: #f2f3f5;
-    --muted: #8a8f98;
-    --violet: #7a4dff;
+    --ink: #0b0b0c;
+    --paper: #ecebe7;
+    --white: #f4f4f2;
+    --grey: #8d8e91;
+    --dim: #5d5e61;
     --mono: var(--font-plex-mono), ui-monospace, monospace;
     --sans: var(--font-manrope), system-ui, sans-serif;
-    --gutter: clamp(20px, 4.5vw, 72px);
+    --gutter: clamp(28px, 5.5vw, 96px);
     position: relative;
-    background: var(--graphite);
+    background: var(--ink);
     color: var(--white);
     font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
 }
 
 .canvas {
@@ -29,27 +33,72 @@
     inset: 0;
 }
 
-.sound {
-    position: fixed;
-    top: 22px;
-    right: var(--gutter);
-    z-index: 6;
-    border: none;
-    background: none;
-    color: var(--muted);
-    font: 500 12px/1 var(--mono);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    cursor: pointer;
-}
-
-.sound[aria-pressed="true"] {
-    color: var(--white);
-}
-
 .fade {
     opacity: 0 !important;
     pointer-events: none !important;
+}
+
+/* ---- Frame and corner marks ---------------------------------------------------------- */
+
+/* A hairline plate frame; difference blending keeps it legible on ink and on paper. */
+.frame {
+    position: fixed;
+    inset: 14px;
+    z-index: 5;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    pointer-events: none;
+    mix-blend-mode: difference;
+}
+
+.mark,
+.sound {
+    position: absolute;
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #fff;
+}
+
+.mark:nth-child(1) {
+    top: 18px;
+    left: 20px;
+}
+
+.mark:nth-child(2) {
+    bottom: 18px;
+    left: 20px;
+}
+
+.mark:nth-child(3) {
+    bottom: 18px;
+    right: 20px;
+}
+
+.sound {
+    position: fixed;
+    top: 32px;
+    right: 34px;
+    z-index: 6;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+    mix-blend-mode: difference;
+    opacity: 0.7;
+    transition: opacity 200ms;
+}
+
+.sound:hover,
+.sound[aria-pressed="true"] {
+    opacity: 1;
+}
+
+.eyebrow,
+.sectionLabel {
+    color: var(--grey);
+    font: 500 11px/1 var(--mono);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
 }
 
 /* ---- Hero ---------------------------------------------------------------------------- */
@@ -70,72 +119,72 @@
     top: 50%;
     left: var(--gutter);
     transform: translateY(-50%);
-    width: min(38vw, 560px);
-    transition: opacity 400ms;
-}
-
-.eyebrow {
-    color: var(--muted);
-    font: 500 12px/1 var(--mono);
-    letter-spacing: 0.14em;
+    width: min(40vw, 600px);
+    transition: opacity 500ms;
 }
 
 .title {
-    margin-top: 22px;
-    font-size: clamp(48px, 6.6vw, 108px);
-    font-weight: 700;
-    line-height: 0.95;
+    margin-top: 28px;
+    font-size: clamp(48px, 6.8vw, 116px);
+    font-weight: 300;
+    line-height: 0.98;
     letter-spacing: -0.045em;
 }
 
 .lead {
-    margin-top: 26px;
-    max-width: 26ch;
-    color: #c3c7ce;
-    font-size: clamp(17px, 1.4vw, 21px);
-    line-height: 1.4;
+    margin-top: 30px;
+    max-width: 28ch;
+    color: #a9aaad;
+    font-size: clamp(16px, 1.25vw, 19px);
+    font-weight: 300;
+    line-height: 1.55;
 }
 
-/* An outlined, elongated SPACE key that sinks with the real one. */
+/* An outlined, elongated SPACE key; it inverts while held, like a pressed plate. */
 .spaceKey {
     display: block;
-    width: min(320px, 70%);
-    height: 54px;
-    margin-top: 36px;
-    border: 1.5px solid rgba(242, 243, 245, 0.55);
-    border-radius: 10px;
-    background: none;
+    width: min(340px, 72%);
+    height: 52px;
+    margin-top: 44px;
+    border: 1px solid rgba(244, 244, 242, 0.5);
+    border-radius: 2px;
+    background: transparent;
     color: var(--white);
-    font: 500 12px/1 var(--mono);
-    letter-spacing: 0.3em;
-    box-shadow: 0 6px 0 -1px rgba(242, 243, 245, 0.18);
+    font: 500 11px/1 var(--mono);
+    letter-spacing: 0.42em;
     cursor: pointer;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
-    transition: transform 70ms, box-shadow 70ms, border-color 70ms;
+    transition: background 90ms, color 90ms, transform 90ms, border-color 90ms;
+}
+
+.spaceKey:hover {
+    border-color: var(--white);
 }
 
 .spaceKey[data-down] {
-    transform: translateY(5px);
-    border-color: var(--white);
-    box-shadow: 0 1px 0 -1px rgba(242, 243, 245, 0.18);
+    background: var(--white);
+    color: var(--ink);
+    transform: translateY(2px);
 }
 
 .rhythm {
-    margin-top: 14px;
-    color: var(--muted);
-    font: 500 12px/1 var(--mono);
+    margin-top: 16px;
+    color: var(--grey);
+    font: 500 11px/1 var(--mono);
+    letter-spacing: 0.16em;
 }
 
 .scrollCue {
     position: absolute;
     left: var(--gutter);
-    bottom: 5svh;
-    color: var(--muted);
-    font: 500 12px/1 var(--mono);
-    letter-spacing: 0.06em;
-    transition: opacity 400ms;
+    bottom: 7svh;
+    color: var(--dim);
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    transition: opacity 500ms;
 }
 
 /* ---- Macro window and callout -------------------------------------------------------- */
@@ -150,9 +199,8 @@
 }
 
 .callout line {
-    stroke: rgba(242, 243, 245, 0.55);
-    stroke-width: 1;
-    stroke-dasharray: 3 4;
+    stroke: rgba(244, 244, 242, 0.45);
+    stroke-width: 0.75;
 }
 
 .macro {
@@ -162,39 +210,75 @@
     bottom: 7svh;
     width: 24vw;
     height: 28svh;
-    outline: 1px solid rgba(242, 243, 245, calc(0.5 * var(--frame)));
-    outline-offset: 0;
+}
+
+/* Viewfinder corners instead of a full outline. */
+.corner {
+    position: absolute;
+    z-index: 1;
+    width: 14px;
+    height: 14px;
+    border: 0 solid rgba(244, 244, 242, 0.85);
+    opacity: var(--frame);
+    pointer-events: none;
+}
+
+.corner:nth-of-type(1) {
+    top: -1px;
+    left: -1px;
+    border-top-width: 1px;
+    border-left-width: 1px;
+}
+
+.corner:nth-of-type(2) {
+    top: -1px;
+    right: -1px;
+    border-top-width: 1px;
+    border-right-width: 1px;
+}
+
+.corner:nth-of-type(3) {
+    bottom: -1px;
+    left: -1px;
+    border-bottom-width: 1px;
+    border-left-width: 1px;
+}
+
+.corner:nth-of-type(4) {
+    bottom: -1px;
+    right: -1px;
+    border-bottom-width: 1px;
+    border-right-width: 1px;
 }
 
 .macroLabel,
 .status {
     position: absolute;
     left: 0;
-    font: 500 11px/1 var(--mono);
-    letter-spacing: 0.1em;
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.2em;
     text-transform: uppercase;
     opacity: var(--frame);
 }
 
 .macroLabel {
-    top: -22px;
-    color: #c3c7ce;
+    top: -24px;
+    color: #b9babd;
 }
 
 .status {
-    bottom: -24px;
+    bottom: -26px;
     display: flex;
     align-items: center;
-    gap: 8px;
-    color: var(--muted);
+    gap: 10px;
+    color: var(--dim);
     transition: color 120ms;
 }
 
 .status span {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    border: 1px solid var(--muted);
+    width: 6px;
+    height: 6px;
+    border: 1px solid var(--dim);
     transition: background 80ms, border-color 80ms, box-shadow 80ms;
 }
 
@@ -203,19 +287,27 @@
 }
 
 .statusOn span {
-    border-color: var(--violet);
-    background: var(--violet);
-    box-shadow: 0 0 12px var(--violet);
+    border-color: var(--white);
+    background: var(--white);
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.8);
 }
 
-/* ---- Catalog ------------------------------------------------------------------------- */
+/* ---- Catalog: an inverted, paper-white plate ----------------------------------------- */
 
 .catalog {
     position: relative;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    align-items: center;
     min-height: 100svh;
+    color: var(--ink);
+}
+
+.catalog > .sectionLabel {
+    position: absolute;
+    top: 9svh;
+    left: var(--gutter);
+    z-index: 1;
+    color: var(--dim);
 }
 
 .catalogView {
@@ -223,94 +315,355 @@
     height: 100svh;
 }
 
+/* The paper fills only this column: an opaque section would hide the 3D view beneath. */
 .rows {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 100svh;
     list-style: none;
-    padding: 0 var(--gutter) 0 2vw;
+    padding: 0 var(--gutter) 0 3vw;
+    background: var(--paper);
 }
 
 .rows li {
-    border-top: 1px solid rgba(242, 243, 245, 0.12);
+    border-top: 1px solid rgba(11, 11, 12, 0.14);
 }
 
 .rows li:last-child {
-    border-bottom: 1px solid rgba(242, 243, 245, 0.12);
+    border-bottom: 1px solid rgba(11, 11, 12, 0.14);
 }
 
 .row {
     display: flex;
     align-items: baseline;
-    gap: 22px;
+    gap: 26px;
     width: 100%;
-    padding: 22px 0;
+    padding: 24px 0;
     border: none;
     background: none;
-    color: rgba(242, 243, 245, 0.45);
-    font: 700 clamp(28px, 3.4vw, 52px) / 1 var(--sans);
-    letter-spacing: -0.03em;
+    color: rgba(11, 11, 12, 0.32);
+    font: 300 clamp(30px, 3.4vw, 54px) / 1 var(--sans);
+    letter-spacing: -0.035em;
     text-align: left;
     cursor: pointer;
-    transition: color 250ms;
+    transition: color 300ms;
 }
 
 .row:hover,
 .rowOn {
-    color: var(--white);
+    color: var(--ink);
 }
 
 .rowIndex {
-    color: var(--muted);
-    font: 500 12px/1 var(--mono);
-    letter-spacing: 0.1em;
+    color: var(--grey);
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.2em;
 }
 
 .rowText {
-    display: grid;
     max-height: 0;
     overflow: hidden;
-    max-width: 44ch;
-    padding-left: 44px;
-    color: #c3c7ce;
-    font-size: 16px;
-    line-height: 1.5;
+    max-width: 42ch;
+    padding-left: 48px;
+    color: #45464a;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.6;
     opacity: 0;
-    transition: max-height 400ms, opacity 300ms, padding 400ms;
+    transition: max-height 450ms, opacity 350ms, padding 450ms;
 }
 
 .rowTextOn {
     max-height: 160px;
-    padding-bottom: 22px;
+    padding-bottom: 24px;
     opacity: 1;
 }
 
-/* ---- Ad frame ------------------------------------------------------------------------- */
+/* ---- Final plate ------------------------------------------------------------------------ */
 
 .ad {
     position: relative;
-    height: 100svh;
+    height: 220svh;
 }
 
 .adText {
     position: absolute;
+    top: 50%;
     left: var(--gutter);
-    bottom: 10svh;
+    transform: translateY(-50%);
+    width: min(44vw, 640px);
 }
 
 .adTitle {
-    font-size: clamp(64px, 10.5vw, 180px);
-    font-weight: 700;
-    line-height: 0.85;
-    letter-spacing: -0.06em;
+    margin-top: 18px;
+    font-size: clamp(96px, 15vw, 260px);
+    font-weight: 200;
+    line-height: 0.82;
+    letter-spacing: -0.07em;
 }
 
 .adLine {
-    margin-top: 18px;
-    color: #c3c7ce;
-    font-size: clamp(18px, 1.8vw, 26px);
+    margin-top: 22px;
+    color: #a9aaad;
+    font-size: clamp(16px, 1.5vw, 22px);
+    font-weight: 300;
+}
+
+/* ---- Live travel gauge ---------------------------------------------------------------- */
+
+.gauge {
+    --travel: 0;
+    width: min(340px, 72%);
+    margin-top: 26px;
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--grey);
+}
+
+.gaugeHead {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.gaugeHead > span:last-child {
+    color: var(--white);
+    font-variant-numeric: tabular-nums;
+}
+
+.gaugeTrack {
+    position: relative;
+    height: 1px;
+    background: rgba(244, 244, 242, 0.2);
+}
+
+.gaugeFill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: calc(var(--travel) * 100%);
+    background: var(--white);
+}
+
+.gaugeTick {
+    position: absolute;
+    top: -5px;
+    width: 1px;
+    height: 11px;
+    background: var(--white);
+}
+
+.gaugeFoot {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px;
+    color: var(--dim);
+}
+
+.gaugeFoot > span:nth-child(2) {
+    position: absolute;
+    transform: translateX(-50%);
+}
+
+/* ---- Figures ------------------------------------------------------------------------- */
+
+.figures {
+    position: relative;
+    padding: 18svh var(--gutter) 16svh;
+    background: var(--ink);
+}
+
+.figureGrid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin-top: 48px;
+    border-top: 1px solid rgba(244, 244, 242, 0.14);
+}
+
+.figure {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    gap: 22px;
+    padding: 36px 28px 0 0;
+}
+
+.figure + .figure {
+    padding-left: 28px;
+    border-left: 1px solid rgba(244, 244, 242, 0.14);
+}
+
+.figure dt {
+    max-width: 18ch;
+    color: var(--grey);
+    font: 500 10px/1.6 var(--mono);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+}
+
+.figure dd {
+    font-size: clamp(56px, 6.5vw, 112px);
+    font-weight: 200;
+    line-height: 0.9;
+    letter-spacing: -0.05em;
+    font-variant-numeric: tabular-nums;
+}
+
+.figure dd small {
+    margin-left: 0.12em;
+    color: var(--grey);
+    font-size: 0.28em;
+    font-weight: 300;
+    letter-spacing: 0;
+}
+
+/* ---- Catalog callouts ----------------------------------------------------------------- */
+
+/* Fixed layer: markers are positioned in viewport pixels from the 3D projection. */
+.markers {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+}
+
+.marker {
+    position: absolute;
+    top: -14px;
+    left: -14px;
+    width: 28px;
+    height: 28px;
+    border: 1px solid rgba(11, 11, 12, 0.55);
+    border-radius: 50%;
+    background: rgba(236, 235, 231, 0.85);
+    color: var(--ink);
+    font: 500 9px/1 var(--mono);
+    letter-spacing: 0.06em;
+    opacity: 0;
+    pointer-events: auto;
+    cursor: pointer;
+    transition: opacity 250ms, background 200ms, color 200ms;
+}
+
+.markerOn,
+.marker:hover {
+    background: var(--ink);
+    color: var(--paper);
+}
+
+/* ---- Final plate specs ---------------------------------------------------------------- */
+
+/* Three spec cells separated by hairlines, like a product plate. */
+.adSpecs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin-top: 40px;
+    border-top: 1px solid rgba(244, 244, 242, 0.14);
+    border-bottom: 1px solid rgba(244, 244, 242, 0.14);
+}
+
+.adSpecs > div {
+    padding: 18px 18px 18px 0;
+}
+
+.adSpecs > div + div {
+    padding-left: 18px;
+    border-left: 1px solid rgba(244, 244, 242, 0.14);
+}
+
+.adSpecs dt {
+    color: var(--grey);
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+}
+
+.adSpecs dd {
+    margin-top: 12px;
+    font-size: clamp(18px, 1.6vw, 24px);
+    font-weight: 300;
+    letter-spacing: -0.01em;
+}
+
+.adPress {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    margin-top: 36px;
+}
+
+.adKey {
+    width: 168px;
+    height: 44px;
+    border: 1px solid rgba(244, 244, 242, 0.5);
+    border-radius: 2px;
+    background: transparent;
+    color: var(--white);
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.42em;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: background 90ms, color 90ms, transform 90ms, border-color 90ms;
+}
+
+.adKey:hover {
+    border-color: var(--white);
+}
+
+.adKey[data-down] {
+    background: var(--white);
+    color: var(--ink);
+    transform: translateY(2px);
+}
+
+.adStatus {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--dim);
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+}
+
+.adStatus span {
+    width: 6px;
+    height: 6px;
+    border: 1px solid var(--dim);
+    transition: background 80ms, border-color 80ms, box-shadow 80ms;
+}
+
+.adCue {
+    position: absolute;
+    right: var(--gutter);
+    top: 9svh;
+    color: var(--dim);
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
 }
 
 /* ---- Portrait ------------------------------------------------------------------------- */
 
 @media (orientation: portrait) {
+    .figureGrid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .figure:nth-child(3) {
+        padding-left: 0;
+        border-left: none;
+    }
+
+    .figure:nth-child(n + 3) {
+        border-top: 1px solid rgba(244, 244, 242, 0.14);
+        margin-top: 28px;
+    }
+
     .heroText {
         top: 10svh;
         transform: none;
@@ -330,11 +683,29 @@
     }
 
     .rows {
-        padding: 0 var(--gutter) 10svh;
+        min-height: auto;
+        padding: 6svh var(--gutter) 10svh;
     }
 
     .adText {
-        top: 12svh;
-        bottom: auto;
+        top: 10svh;
+        transform: none;
+        width: calc(100% - 2 * var(--gutter));
+    }
+
+    .adPress {
+        position: fixed;
+        left: var(--gutter);
+        bottom: 6svh;
+    }
+
+    .adCue {
+        display: none;
+    }
+
+    /* Only the top mark on narrow screens; the bottom ones collide with content. */
+    .mark:nth-child(2),
+    .mark:nth-child(3) {
+        display: none;
     }
 }

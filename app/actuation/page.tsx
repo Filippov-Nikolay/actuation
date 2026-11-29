@@ -14,7 +14,7 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "VIOLET 01 — Точка срабатывания",
+  title: "N°01 — Точка срабатывания",
   description: "Нажми пробел и посмотри, что происходит внутри.",
 };
 

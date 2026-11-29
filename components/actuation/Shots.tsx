@@ -2,7 +2,7 @@
 
 import { useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Environment, Lightformer, PerspectiveCamera, useEnvironment } from "@react-three/drei";
+import { Environment, Lightformer, MeshReflectorMaterial, PerspectiveCamera, useEnvironment } from "@react-three/drei";
 import * as THREE from "three";
 import { ACTUATION, HDRI_URL, TRAVEL, ease, type PartName } from "../switch/model";
 import { useSwitchInstance as useAnySwitch, type SwitchInstance } from "../switch/instance";
@@ -14,7 +14,11 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const deg = THREE.MathUtils.degToRad;
 const lerp = THREE.MathUtils.lerp;
 
-export const GRAPHITE = "#191b1f";
+/** Near-black backdrop of the dark scenes. */
+export const INK = "#0b0b0c";
+/** Warm off-white of the inverted catalog scene. */
+export const PAPER = "#ecebe7";
+
 
 // ---------------------------------------------------------------------------------------
 // Rigging: the shared switch plus a flexing contact leaf
@@ -51,7 +55,7 @@ function rigContacts(inst: SwitchInstance): Rig {
     return rig;
 }
 
-/** Graphite-cover switch with its contact leaf rigged. VIOLET 01 palette. */
+/** Graphite-cover switch (violet stem and base, gold contacts) with its contact leaf rigged. */
 function useRig() {
     const inst = useAnySwitch({ graphiteCover: true });
     return useMemo(() => rigContacts(inst), [inst]);
@@ -97,21 +101,22 @@ function placeCamera(camera: THREE.PerspectiveCamera, target: THREE.Vector3, az:
 }
 
 /**
- * Industrial lighting: little ambient, a cold side key, and a long rectangular source
- * behind the dark cover that draws its edge as a thin white line.
+ * Neutral studio: low ambient, a hard side key, and long strip softboxes whose
+ * reflections draw the dark cover as thin white lines. One small warm light finds the
+ * gold contact inside the housing; it is the only warm note on the page.
  */
-function ColdStudio({ ambient = 0.6 }: { ambient?: number }) {
+function MonoStudio({ ambient = 0.55, paper = false }: { ambient?: number; paper?: boolean }) {
     const map = useEnvironment({ files: HDRI_URL });
     return (
         <>
-            <Environment map={map} environmentIntensity={ambient} environmentRotation={[0, -Math.PI / 2, 0]}>
-                <Lightformer form="rect" intensity={7} color="#eef3ff" position={[0.5, 2.2, -5]} scale={[9, 0.7, 1]} />
-                <Lightformer form="rect" intensity={1.5} color="#dfe6ff" position={[-6, 1, 1]} rotation-y={Math.PI / 2} scale={[1, 5, 1]} />
+            <Environment map={map} environmentIntensity={paper ? 1.1 : ambient} environmentRotation={[0, -Math.PI / 2, 0]}>
+                <Lightformer form="rect" intensity={8} position={[0.5, 2.2, -5]} scale={[10, 0.5, 1]} />
+                <Lightformer form="rect" intensity={4} position={[-6, 1, 1]} rotation-y={Math.PI / 2} scale={[0.6, 7, 1]} />
+                <Lightformer form="rect" intensity={2} position={[0, 6, 0]} rotation-x={Math.PI / 2} scale={[6, 6, 1]} />
             </Environment>
-            <directionalLight position={[-6, 3, 3]} intensity={3} color="#dbe6ff" />
-            <directionalLight position={[2, 4, -6]} intensity={1.8} color="#ffffff" />
-            {/* The only warm light: it finds the gold contact inside the housing. */}
-            <pointLight position={[0.6, 0, 1.6]} intensity={2.5} distance={3} decay={2} color="#ffbf72" />
+            <directionalLight position={[-6, 3, 3]} intensity={paper ? 1.6 : 2.6} />
+            <directionalLight position={[2, 4, -6]} intensity={1.6} />
+            <pointLight position={[0.6, 0, 1.6]} intensity={2.2} distance={3} decay={2} color="#ffbf72" />
         </>
     );
 }
@@ -170,9 +175,9 @@ export function MainShot() {
 
     return (
         <>
-            <color attach="background" args={[GRAPHITE]} />
+            <color attach="background" args={[INK]} />
             <PerspectiveCamera ref={cameraRef} makeDefault fov={26} near={0.1} far={100} />
-            <ColdStudio />
+            <MonoStudio />
             <primitive object={rig.inst.scene} />
         </>
     );
@@ -223,9 +228,9 @@ export function MacroShot() {
 
     return (
         <>
-            <color attach="background" args={[GRAPHITE]} />
+            <color attach="background" args={[INK]} />
             <PerspectiveCamera ref={cameraRef} makeDefault fov={30} near={0.005} far={100} />
-            <ColdStudio ambient={0.45} />
+            <MonoStudio ambient={0.5} />
             <directionalLight ref={glintRef} intensity={2.5} color="#fff4e0" />
             <primitive object={rig.inst.scene} />
         </>
@@ -279,8 +284,10 @@ export function CatalogShot() {
         st.el = damp(st.el, el, 4, dt);
         st.dist = damp(st.dist, dist, 4, dt);
         placeCamera(camera, st.look, st.az, st.el, st.dist);
+        camera.updateMatrixWorld();
+        projectMarkers(rig, camera);
 
-        // Everything but the picked part steps back into the dark.
+        // Everything but the picked part steps back toward the paper.
         let moving = Math.abs(st.dist - dist) > 1e-3 || st.look.distanceToSquared(want) > 1e-6;
         for (const [name, part] of Object.entries(parts) as [PartName, SwitchInstance["parts"][PartName]][]) {
             const goal = picked && !picked.includes(name) ? 1 : 0;
@@ -288,7 +295,8 @@ export function CatalogShot() {
             const next = damp(cur, goal, 6, dt);
             if (Math.abs(next - cur) > 1e-4) moving = true;
             st.dims.set(part.material, next);
-            part.material.color.copy(baseColor(part.material)).multiplyScalar(1 - 0.85 * next);
+            // On paper, unpicked parts fade toward the backdrop rather than into black.
+            part.material.color.copy(baseColor(part.material)).lerp(PAPER_COLOR, 0.82 * next);
             part.material.envMapIntensity = baseEnv(part.material) * (1 - 0.9 * next);
         }
         frame.gl.shadowMap.needsUpdate = true;
@@ -297,12 +305,35 @@ export function CatalogShot() {
 
     return (
         <>
-            <color attach="background" args={[GRAPHITE]} />
+            <color attach="background" args={[PAPER]} />
             <PerspectiveCamera ref={cameraRef} makeDefault fov={28} near={0.1} far={100} />
-            <ColdStudio />
+            <MonoStudio paper />
             <primitive object={rig.inst.scene} />
         </>
     );
+}
+
+const PAPER_COLOR = new THREE.Color(PAPER);
+
+/**
+ * Writes each catalog part's position within the view (0..1) for the HTML callouts.
+ * The page maps it onto the view element's live rectangle; the size a View reports is
+ * not in viewport coordinates, so it cannot be used for that directly.
+ */
+function projectMarkers(rig: Rig, camera: THREE.Camera) {
+    const box = new THREE.Box3();
+    const p = new THREE.Vector3();
+    for (const [key, names] of Object.entries(PICK_PARTS) as [CatalogKey, PartName[]][]) {
+        box.makeEmpty();
+        // The base alone anchors the housing callout; the cover floats far above it.
+        const anchor = key === "housing" ? (["housing base"] as PartName[]) : names;
+        anchor.forEach((n) => box.expandByObject(rig.inst.parts[n].mesh));
+        box.getCenter(p).project(camera);
+        const m = act.markers[key];
+        m.x = (p.x + 1) / 2;
+        m.y = (1 - p.y) / 2;
+        m.ok = p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1;
+    }
 }
 
 /** The undimmed color and reflection strength of a material, remembered on first use. */
@@ -326,39 +357,70 @@ function baseEnv(mat: THREE.MeshPhysicalMaterial) {
 export function AdShot() {
     const rig = useRig();
     const cameraRef = useRef<THREE.PerspectiveCamera>(null);
-    const target = useMemo(() => new THREE.Vector3(0, 0.1, 0), []);
+    const spotRef = useRef<THREE.SpotLight>(null);
+    const fogRef = useRef<THREE.Fog>(null);
+    const target = useMemo(() => new THREE.Vector3(0, 0.15, 0), []);
 
     useFrame((state) => {
         const camera = cameraRef.current;
         if (!camera) return;
-        pose(rig, 0, 0, () => 0);
-        placeCamera(camera, target, -55, 6, act.portrait ? 12 : 8.4, act.portrait ? 0 : 0.27);
+        // The press works here too: the final plate is the last chance to feel it.
+        pose(rig, act.travel, act.closure, () => 0);
+        // Turntable: scrolling walks the camera a third of the way around the switch,
+        // easing in a little closer and lower as it goes.
+        const t = ease(act.ad);
+        const az = lerp(-78, -18, t);
+        const el = lerp(9, 4, t);
+        const dist = (act.portrait ? 18 : 8.6) * lerp(1, 0.9, t);
+        // Portrait: aim above the switch so it sits under the stacked text.
+        target.set(0, act.portrait ? 1.25 : 0.15, 0);
+        placeCamera(camera, target, az, el, dist, act.portrait ? 0 : 0.24);
+        // Fog follows the camera distance: the switch stays clear, the floor beyond fades.
+        if (fogRef.current) {
+            fogRef.current.near = dist - 2.5;
+            fogRef.current.far = dist + 4.5;
+        }
+        if (spotRef.current) spotRef.current.target.position.set(0, rig.inst.floorY, 0);
         state.gl.shadowMap.needsUpdate = true;
     });
 
     return (
         <>
-            <color attach="background" args={[GRAPHITE]} />
-            <fog attach="fog" args={[GRAPHITE, 9, 22]} />
+            <color attach="background" args={[INK]} />
+            {/* Fog melts the floor into the backdrop before it can draw a horizon. */}
+            <fog ref={fogRef} attach="fog" args={[INK, 6, 13]} />
             <PerspectiveCamera ref={cameraRef} makeDefault fov={24} near={0.1} far={100} />
-            <ColdStudio ambient={0.3} />
-            <directionalLight
-                position={[-4, 7, 3]}
-                intensity={1.6}
+            <MonoStudio ambient={0.2} />
+            {/* A cone from above: a pool of light on the floor, darkness all around. */}
+            <spotLight
+                ref={spotRef}
+                position={[0.6, 9, 1.2]}
+                angle={0.32}
+                penumbra={0.9}
+                intensity={480}
+                decay={2}
                 castShadow
                 shadow-mapSize={[1024, 1024]}
-                shadow-bias={-0.0005}
+                shadow-bias={-0.0004}
                 shadow-normalBias={0.03}
-                shadow-camera-left={-4}
-                shadow-camera-right={4}
-                shadow-camera-top={4}
-                shadow-camera-bottom={-4}
             />
             <primitive object={rig.inst.scene} />
-            {/* Matte graphite ground; fog melts its far edge into the backdrop. */}
+            {/* Dark glossy plinth: a soft, blurred reflection grounds the switch. */}
             <mesh rotation-x={-Math.PI / 2} position={[0, rig.inst.floorY, 0]} receiveShadow>
-                <planeGeometry args={[80, 80]} />
-                <meshStandardMaterial color="#1d2024" roughness={0.92} metalness={0} />
+                <planeGeometry args={[60, 60]} />
+                <MeshReflectorMaterial
+                    color="#070708"
+                    roughness={0.9}
+                    metalness={0.4}
+                    mirror={0.35}
+                    blur={[400, 120]}
+                    mixBlur={1}
+                    mixStrength={1.6}
+                    resolution={1024}
+                    depthScale={1}
+                    minDepthThreshold={0.6}
+                    maxDepthThreshold={1.2}
+                />
             </mesh>
         </>
     );
