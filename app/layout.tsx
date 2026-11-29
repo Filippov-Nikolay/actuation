@@ -8,7 +8,8 @@ const geistSans = Geist({
 });
 
 export const metadata: Metadata = {
-  title: "Switch Model",
+  title: "Actuation — Inside a Mechanical Switch",
+  applicationName: "Actuation",
   icons: {
     icon: [
       { url: "/favicon.ico?v=2", sizes: "16x16 32x32 48x48 64x64", type: "image/x-icon" },

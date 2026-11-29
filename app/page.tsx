@@ -14,7 +14,6 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "N°01 — Mechanism",
   description: "One press of a mechanical keyboard switch: from the outside, inside, and part by part.",
 };
 
