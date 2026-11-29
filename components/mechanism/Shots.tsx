@@ -171,7 +171,7 @@ let warmQueue: Promise<void> = Promise.resolve();
  * compileAsync lets the driver link programs in parallel; one render into a tiny target
  * then also builds what compile cannot reach (shadow depth, reflector blur passes).
  */
-export function Warmup() {
+export function Warmup({ onReady }: { onReady?: () => void }) {
     const gl = useThree((s) => s.gl);
     const scene = useThree((s) => s.scene);
     const camera = useThree((s) => s.camera);
@@ -204,11 +204,12 @@ export function Warmup() {
             }
             // Let a frame through between views.
             await new Promise((r) => requestAnimationFrame(r));
+            if (!cancelled) onReady?.();
         });
         return () => {
             cancelled = true;
         };
-    }, [gl, scene, camera]);
+    }, [gl, scene, camera, onReady]);
     return null;
 }
 

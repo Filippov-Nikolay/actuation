@@ -1,5 +1,6 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { min-height: 100%; }
+html { scrollbar-gutter: stable; }
 body {
   background: #f2f0ec;
   color: #17161a;

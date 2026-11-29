@@ -9,6 +9,7 @@ import { ACTUATION, TRAVEL, UNITS_PER_MM } from "../switch/model";
 import { AdShot, CatalogShot, Driver, HousingShot, MacroShot, MainShot, PressShot, SpringShot, Warmup } from "./Shots";
 import { AD_ASSEMBLED, EXPAND_END, act, actFrame, actVersion, setPicked, subscribeAct, springPhase, travelFromScroll, type CatalogKey } from "./store";
 import s from "./mechanism.module.css";
+import Preloader from "./Preloader";
 
 const useAct = () => {
     useSyncExternalStore(subscribeAct, actVersion, actVersion);
@@ -100,6 +101,12 @@ function ClearEachFrame() {
 
 export default function Mechanism() {
     const state = useAct();
+    const [loading, setLoading] = useState(true);
+    const [readyScenes, setReadyScenes] = useState<Set<number>>(() => new Set());
+    const [sceneCallbacks] = useState(() => Array.from({ length: 7 }, (_, index) => () => {
+        setReadyScenes((ready) => ready.has(index) ? ready : new Set([...ready, index]));
+    }));
+    const finishLoading = useCallback(() => setLoading(false), []);
     const rootRef = useRef<HTMLDivElement>(null);
     const heroRef = useRef<HTMLElement>(null);
     const macroRef = useRef<HTMLDivElement>(null);
@@ -360,6 +367,8 @@ export default function Mechanism() {
 
     return (
         <div ref={rootRef} className={s.page}>
+            {loading && <Preloader completed={readyScenes.size} onComplete={finishLoading} />}
+            <div inert={loading}>
             <Canvas
                 className={s.canvas}
                 eventSource={rootRef as React.RefObject<HTMLElement>}
@@ -393,7 +402,7 @@ export default function Mechanism() {
                         <View className={s.fill} visible={!expanded} index={1}>
                             <Suspense fallback={null}>
                                 <MainShot />
-                                <Warmup />
+                                <Warmup onReady={sceneCallbacks[0]} />
                             </Suspense>
                         </View>
 
@@ -459,7 +468,7 @@ export default function Mechanism() {
                             <View className={s.fill} index={2}>
                                 <Suspense fallback={null}>
                                     <MacroShot />
-                                    <Warmup />
+                                    <Warmup onReady={sceneCallbacks[1]} />
                                 </Suspense>
                             </View>
                             <p className={`${s.status} ${closed ? s.statusOn : ""}`}>
@@ -478,7 +487,7 @@ export default function Mechanism() {
                         <View className={s.fill}>
                             <Suspense fallback={null}>
                                 <PressShot />
-                                <Warmup />
+                                <Warmup onReady={sceneCallbacks[2]} />
                             </Suspense>
                         </View>
                         <div className={s.pressText}>
@@ -521,7 +530,7 @@ export default function Mechanism() {
                         <View className={s.fill}>
                             <Suspense fallback={null}>
                                 <SpringShot />
-                                <Warmup />
+                                <Warmup onReady={sceneCallbacks[3]} />
                             </Suspense>
                         </View>
                         <p className={`${s.sectionLabel} ${s.sceneLabel}`}>03 — Пружина</p>
@@ -602,7 +611,7 @@ export default function Mechanism() {
                             <View className={s.fill}>
                                 <Suspense fallback={null}>
                                     <CatalogShot />
-                                    <Warmup />
+                                    <Warmup onReady={sceneCallbacks[4]} />
                                 </Suspense>
                             </View>
                         </div>
@@ -639,7 +648,7 @@ export default function Mechanism() {
                             <View className={s.fill}>
                                 <Suspense fallback={null}>
                                     <HousingShot />
-                                    <Warmup />
+                                    <Warmup onReady={sceneCallbacks[5]} />
                                 </Suspense>
                             </View>
                         </div>
@@ -682,7 +691,7 @@ export default function Mechanism() {
                         <View className={s.fill}>
                             <Suspense fallback={null}>
                                 <AdShot />
-                                <Warmup />
+                                <Warmup onReady={sceneCallbacks[6]} />
                             </Suspense>
                         </View>
                         <div className={s.adText} data-stage={adStage}>
@@ -731,6 +740,7 @@ export default function Mechanism() {
                     </div>
                 </section>
             </main>
+            </div>
         </div>
     );
 }
