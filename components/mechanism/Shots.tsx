@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type Ref } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, Line, MeshReflectorMaterial, PerspectiveCamera, useEnvironment } from "@react-three/drei";
 import * as THREE from "three";
@@ -129,7 +129,16 @@ function placeCamera(camera: THREE.PerspectiveCamera, target: THREE.Vector3, az:
  * reflections draw the dark cover as thin white lines. One small warm light finds the
  * gold contact inside the housing; it is the only warm note on the page.
  */
-function MonoStudio({ ambient = 0.55, paper = false }: { ambient?: number; paper?: boolean }) {
+function MonoStudio({
+    ambient = 0.55,
+    paper = false,
+    lightsRef,
+}: {
+    ambient?: number;
+    paper?: boolean;
+    /** Group holding the studio's own lights, for shots that dim them. */
+    lightsRef?: Ref<THREE.Group>;
+}) {
     const map = useEnvironment({ files: HDRI_URL });
     return (
         <>
@@ -138,9 +147,11 @@ function MonoStudio({ ambient = 0.55, paper = false }: { ambient?: number; paper
                 <Lightformer form="rect" intensity={4} position={[-6, 1, 1]} rotation-y={Math.PI / 2} scale={[0.6, 7, 1]} />
                 <Lightformer form="rect" intensity={2} position={[0, 6, 0]} rotation-x={Math.PI / 2} scale={[6, 6, 1]} />
             </Environment>
-            <directionalLight position={[-6, 3, 3]} intensity={paper ? 1.6 : 2.6} />
-            <directionalLight position={[2, 4, -6]} intensity={1.6} />
-            <pointLight position={[0.6, 0, 1.6]} intensity={2.2} distance={3} decay={2} color="#ffbf72" />
+            <group ref={lightsRef}>
+                <directionalLight position={[-6, 3, 3]} intensity={paper ? 1.6 : 2.6} />
+                <directionalLight position={[2, 4, -6]} intensity={1.6} />
+                <pointLight position={[0.6, 0, 1.6]} intensity={2.2} distance={3} decay={2} color="#ffbf72" />
+            </group>
         </>
     );
 }
@@ -441,10 +452,10 @@ function baseEnv(mat: THREE.MeshPhysicalMaterial) {
 /** How far above its seat each part waits before the final plate assembles it. */
 const DROP: Record<PartName, number> = {
     "housing base": 0,
-    "Gold cross point": 2.4,
-    spring: 3.1,
-    "upper housing": 3.8,
-    Stem: 4.6,
+    "Gold cross point": 4.2,
+    spring: 4.6,
+    "upper housing": 5,
+    Stem: 5.4,
 };
 /** Assembly order, as windows of the assembly progress: base to stem, like on the line. */
 const ASSEMBLY: Record<PartName, [number, number]> = {
@@ -455,24 +466,61 @@ const ASSEMBLY: Record<PartName, [number, number]> = {
     Stem: [0.62, 1],
 };
 
-/** The press pose, with each part still hanging above its seat until `a` brings it down. */
+/**
+ * The press pose, with each part still waiting above the frame until `a` brings it down.
+ * A part is hidden until its turn: before the plate pins, the screen stays empty.
+ */
 function poseAssembly(rig: Rig, a: number) {
     pose(rig, act.travel, act.closure, () => 0);
     for (const [name, part] of Object.entries(rig.inst.parts) as [PartName, SwitchInstance["parts"][PartName]][]) {
         const [from, to] = ASSEMBLY[name];
-        part.obj.position.y += DROP[name] * (1 - ease(clamp01((a - from) / (to - from))));
+        const k = ease(clamp01((a - from) / (to - from)));
+        part.obj.position.y += DROP[name] * (1 - k);
+        part.mesh.visible = a > from;
+        // High up, a falling part would throw a long, odd shadow across the floor; it
+        // casts one only as it lands.
+        part.mesh.castShadow = k > 0.85;
     }
+}
+
+/** Scales the studio lights and the environment with the plate's light-up. */
+function dimStudio(lights: THREE.Group | null, scene: THREE.Scene, amount: number) {
+    scene.environmentIntensity = 0.2 * amount;
+    lights?.traverse((o) => {
+        const light = o as THREE.Light;
+        if (!light.isLight) return;
+        light.userData.base ??= light.intensity;
+        light.intensity = (light.userData.base as number) * amount;
+    });
+}
+
+/** Radial alpha for the floor: solid under the switch, gone well before the plane's edge. */
+function floorFade() {
+    const c = document.createElement("canvas");
+    c.width = c.height = 256;
+    const g = c.getContext("2d")!;
+    const grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    grad.addColorStop(0, "#fff");
+    grad.addColorStop(0.35, "#bbb");
+    grad.addColorStop(1, "#000");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 256, 256);
+    return new THREE.CanvasTexture(c);
 }
 
 export function AdShot() {
     const rig = useRig();
     const cameraRef = useRef<THREE.PerspectiveCamera>(null);
     const spotRef = useRef<THREE.SpotLight>(null);
-    const fogRef = useRef<THREE.Fog>(null);
+    const lightsRef = useRef<THREE.Group>(null);
+    const floorRef = useRef<THREE.Mesh>(null);
     const target = useMemo(() => new THREE.Vector3(0, 0.15, 0), []);
     const shadowPose = useRef(-1);
+    const fade = useMemo(() => floorFade(), []);
 
-    useFrame(() => {
+    useEffect(() => () => fade.dispose(), [fade]);
+
+    useFrame((frame) => {
         const camera = cameraRef.current;
         if (!camera) return;
         // Entrance: the spotlight comes up on the bare base, then the other parts drop
@@ -481,6 +529,14 @@ export function AdShot() {
         poseAssembly(rig, a);
         const light = ease(clamp01(act.ad / (AD_ASSEMBLED * 0.35)));
         if (spotRef.current) spotRef.current.intensity = 480 * light;
+        dimStudio(lightsRef.current, frame.scene, light);
+        // The floor is darker than the page: it too waits for the light, or it would
+        // show as a dark patch while the plate scrolls in.
+        const floor = floorRef.current;
+        if (floor) {
+            (floor.material as THREE.Material).opacity = light;
+            floor.visible = light > 0.002;
+        }
         // Turntable: scrolling walks the camera a third of the way around the switch,
         // easing in a little closer and lower as it goes. It starts while the last parts
         // land, and the camera looks down a little more during the assembly.
@@ -491,11 +547,6 @@ export function AdShot() {
         // Portrait: aim above the switch so it sits under the stacked text.
         target.set(0, act.portrait ? 1.25 : 0.15, 0);
         placeCamera(camera, target, az, el, dist, act.portrait ? 0 : 0.24);
-        // Fog follows the camera distance: the switch stays clear, the floor beyond fades.
-        if (fogRef.current) {
-            fogRef.current.near = dist - 2.5;
-            fogRef.current.far = dist + 4.5;
-        }
         if (spotRef.current) spotRef.current.target.position.set(0, rig.inst.floorY, 0);
         // The turntable moves the camera, not the light: the shadow only changes with the
         // assembly and the press.
@@ -508,10 +559,8 @@ export function AdShot() {
 
     return (
         <>
-            {/* Fog melts the floor into the backdrop before it can draw a horizon. */}
-            <fog ref={fogRef} attach="fog" args={[INK, 6, 13]} />
             <PerspectiveCamera ref={cameraRef} makeDefault fov={24} near={0.1} far={100} />
-            <MonoStudio ambient={0.2} />
+            <MonoStudio ambient={0.2} lightsRef={lightsRef} />
             {/* A cone from above: a pool of light on the floor, darkness all around. */}
             <spotLight
                 ref={spotRef}
@@ -527,10 +576,14 @@ export function AdShot() {
                 shadow-normalBias={0.03}
             />
             <primitive object={rig.inst.scene} />
-            {/* Dark glossy plinth: a soft, blurred reflection grounds the switch. */}
-            <mesh rotation-x={-Math.PI / 2} position={[0, rig.inst.floorY, 0]} receiveShadow>
-                <planeGeometry args={[60, 60]} />
+            {/* Dark glossy plinth: a soft, blurred reflection grounds the switch. It fades
+                out radially into the HTML backdrop, so no edge or horizon is ever drawn. */}
+            <mesh ref={floorRef} rotation-x={-Math.PI / 2} position={[0, rig.inst.floorY, 0]} receiveShadow>
+                <planeGeometry args={[14, 14]} />
                 <MeshReflectorMaterial
+                    transparent
+                    alphaMap={fade}
+                    depthWrite={false}
                     color="#070708"
                     roughness={0.9}
                     metalness={0.4}

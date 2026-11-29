@@ -432,8 +432,31 @@
 
 /* Longer pin: the first third assembles the switch, the rest turns it. */
 .ad {
+    --light: 0;
     position: relative;
     height: 340svh;
+}
+
+/*
+ * Studio backdrop, under the canvas: a warm graphite glow where the spotlight falls and
+ * a soft sweep of light from above, fading to ink at the edges. It comes up with the
+ * spotlight (--light), and stays pinned with the plate.
+ */
+.ad::before {
+    content: "";
+    position: sticky;
+    top: 0;
+    display: block;
+    height: 100svh;
+    margin-bottom: -100svh;
+    z-index: 0;
+    opacity: var(--light);
+    background:
+        radial-gradient(ellipse 30% 40% at 73% 68%, rgba(255, 206, 150, 0.1), transparent 70%),
+        radial-gradient(ellipse 58% 74% at 72% 58%, #242429 0%, #161618 45%, transparent 80%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 40%),
+        var(--ink);
+    pointer-events: none;
 }
 
 /*
@@ -1130,6 +1153,13 @@
 
     .adCue {
         display: none;
+    }
+
+    .ad::before {
+        background:
+            radial-gradient(ellipse 60% 30% at 50% 70%, rgba(255, 214, 160, 0.07), transparent 70%),
+            radial-gradient(ellipse 90% 45% at 50% 66%, #1d1d21 0%, #131315 45%, transparent 78%),
+            var(--ink);
     }
 
     /* Only the top mark on narrow screens; the bottom ones collide with content. */

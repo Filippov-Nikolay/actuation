@@ -152,6 +152,8 @@ export default function Mechanism() {
             act.adActive = !!ad && ad.top <= vh * 0.15 && ad.bottom >= vh * 0.85 && act.ad >= AD_ASSEMBLED;
             // The stem seats with the latch click.
             if (act.adActive && !wasAssembled && act.ad < AD_ASSEMBLED + 0.08) playSnap();
+            // The studio backdrop behind the switch comes up with the spotlight.
+            adRef.current?.style.setProperty("--light", String(ease(clamp01(act.ad / (AD_ASSEMBLED * 0.35)))));
             // Its type comes in step by step with the assembly: title, line, figures, key.
             setAdStage(act.ad <= 0 ? 0 : act.ad < 0.08 ? 1 : act.ad < 0.16 ? 2 : act.ad < AD_ASSEMBLED ? 3 : 4);
             const cat = catalogRef.current?.getBoundingClientRect();
