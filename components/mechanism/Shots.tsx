@@ -871,9 +871,11 @@ export function SpringShot() {
         const { pull } = springPhase(q);
         poseSpring(inst, q);
 
-        look.set(0, lerp(-0.25, 0.15, pull), 0);
+        // Portrait: as the camera pulls out, aim below the parts so they settle in the upper
+        // part of the screen, above the chart and the caption.
+        look.set(0, lerp(-0.25, 0.15, pull) - (act.portrait ? 1.15 * pull : 0), 0);
         // As the camera pulls out, the frame slides right to leave room for the caption.
-        placeCamera(camera, look, 18, lerp(3, 8, pull), lerp(0.62, act.portrait ? 7.5 : 5, pull), act.portrait ? 0 : 0.2 * pull);
+        placeCamera(camera, look, 18, lerp(3, 8, pull), lerp(0.62, act.portrait ? 8.4 : 5, pull), act.portrait ? 0 : 0.2 * pull);
     });
 
     return (
