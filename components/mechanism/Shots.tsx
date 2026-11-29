@@ -470,17 +470,29 @@ const ASSEMBLY: Record<PartName, [number, number]> = {
  * The press pose, with each part still waiting above the frame until `a` brings it down.
  * A part is hidden until its turn: before the plate pins, the screen stays empty.
  */
-function poseAssembly(rig: Rig, a: number) {
+function poseAssembly(rig: Rig, a: number, baseFade: number) {
     pose(rig, act.travel, act.closure, () => 0);
     for (const [name, part] of Object.entries(rig.inst.parts) as [PartName, SwitchInstance["parts"][PartName]][]) {
         const [from, to] = ASSEMBLY[name];
         const k = ease(clamp01((a - from) / (to - from)));
         part.obj.position.y += DROP[name] * (1 - k);
-        part.mesh.visible = a > from;
+        // The base rises out of the dark with the light instead of appearing as a black
+        // cut-out; the others fall in from above the frame, already lit.
+        const fade = name === "housing base" ? baseFade : 1;
+        part.material.opacity = fade;
+        part.mesh.visible = a > from && fade > 0.002;
         // High up, a falling part would throw a long, odd shadow across the floor; it
         // casts one only as it lands.
         part.mesh.castShadow = k > 0.85;
     }
+}
+
+/**
+ * Puts the final plate's parts in the transparent pass once, so the base can fade in
+ * without a shader recompile. Depth writes stay on; at opacity 1 they look opaque.
+ */
+function prepareAssembly(rig: Rig) {
+    for (const part of Object.values(rig.inst.parts)) part.material.transparent = true;
 }
 
 /** Scales the studio lights and the environment with the plate's light-up. */
@@ -519,6 +531,7 @@ export function AdShot() {
     const fade = useMemo(() => floorFade(), []);
 
     useEffect(() => () => fade.dispose(), [fade]);
+    useEffect(() => prepareAssembly(rig), [rig]);
 
     useFrame((frame) => {
         const camera = cameraRef.current;
@@ -526,8 +539,8 @@ export function AdShot() {
         // Entrance: the spotlight comes up on the bare base, then the other parts drop
         // into place one after another. After that the press works here too.
         const a = clamp01(act.ad / AD_ASSEMBLED);
-        poseAssembly(rig, a);
         const light = ease(clamp01(act.ad / (AD_ASSEMBLED * 0.35)));
+        poseAssembly(rig, a, ease(clamp01((light - 0.08) / 0.6)));
         if (spotRef.current) spotRef.current.intensity = 480 * light;
         dimStudio(lightsRef.current, frame.scene, light);
         // The floor is darker than the page: it too waits for the light, or it would
