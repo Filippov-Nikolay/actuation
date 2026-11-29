@@ -1,0 +1,852 @@
+/* Monochrome edition: ink, paper and greys only. Form comes from light and hairlines. */
+
+.page {
+    --ink: #0b0b0c;
+    --paper: #ecebe7;
+    --white: #f4f4f2;
+    --grey: #8d8e91;
+    --dim: #5d5e61;
+    --mono: var(--font-plex-mono), ui-monospace, monospace;
+    --sans: var(--font-manrope), system-ui, sans-serif;
+    --gutter: clamp(28px, 5.5vw, 96px);
+    position: relative;
+    background: var(--ink);
+    color: var(--white);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+}
+
+.canvas {
+    position: fixed !important;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+}
+
+.main {
+    position: relative;
+    z-index: 2;
+}
+
+.fill {
+    position: absolute;
+    inset: 0;
+}
+
+.fade {
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
+/* ---- Frame and corner marks ---------------------------------------------------------- */
+
+/* A hairline plate frame; difference blending keeps it legible on ink and on paper. */
+.frame {
+    position: fixed;
+    inset: 14px;
+    z-index: 5;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    pointer-events: none;
+    mix-blend-mode: difference;
+}
+
+.mark,
+.sound {
+    position: absolute;
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #fff;
+}
+
+.mark:nth-child(1) {
+    top: 18px;
+    left: 20px;
+}
+
+.mark:nth-child(2) {
+    bottom: 18px;
+    left: 20px;
+}
+
+.mark:nth-child(3) {
+    bottom: 18px;
+    right: 20px;
+}
+
+.sound {
+    position: fixed;
+    top: 32px;
+    right: 34px;
+    z-index: 6;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+    mix-blend-mode: difference;
+    opacity: 0.7;
+    transition: opacity 200ms;
+}
+
+.sound:hover,
+.sound[aria-pressed="true"] {
+    opacity: 1;
+}
+
+.eyebrow,
+.sectionLabel {
+    color: var(--grey);
+    font: 500 11px/1 var(--mono);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+}
+
+/* ---- Hero ---------------------------------------------------------------------------- */
+
+.hero {
+    height: 320svh;
+}
+
+.sticky {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: hidden;
+}
+
+.heroText {
+    position: absolute;
+    top: 50%;
+    left: var(--gutter);
+    transform: translateY(-50%);
+    width: min(40vw, 600px);
+    transition: opacity 500ms;
+}
+
+.title {
+    margin-top: 28px;
+    font-size: clamp(48px, 6.8vw, 116px);
+    font-weight: 300;
+    line-height: 0.98;
+    letter-spacing: -0.045em;
+}
+
+.lead {
+    margin-top: 30px;
+    max-width: 28ch;
+    color: #a9aaad;
+    font-size: clamp(16px, 1.25vw, 19px);
+    font-weight: 300;
+    line-height: 1.55;
+}
+
+/* An outlined, elongated SPACE key; it inverts while held, like a pressed plate. */
+.spaceKey {
+    display: block;
+    width: min(340px, 72%);
+    height: 52px;
+    margin-top: 44px;
+    border: 1px solid rgba(244, 244, 242, 0.5);
+    border-radius: 2px;
+    background: transparent;
+    color: var(--white);
+    font: 500 11px/1 var(--mono);
+    letter-spacing: 0.42em;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: background 90ms, color 90ms, transform 90ms, border-color 90ms;
+}
+
+.spaceKey:hover {
+    border-color: var(--white);
+}
+
+.spaceKey[data-down] {
+    background: var(--white);
+    color: var(--ink);
+    transform: translateY(2px);
+}
+
+.rhythm {
+    margin-top: 16px;
+    color: var(--grey);
+    font: 500 11px/1 var(--mono);
+    letter-spacing: 0.16em;
+}
+
+.scrollCue {
+    position: absolute;
+    left: var(--gutter);
+    bottom: 7svh;
+    color: var(--dim);
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    transition: opacity 500ms;
+}
+
+/* ---- Macro window and callout -------------------------------------------------------- */
+
+.callout {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    overflow: visible;
+}
+
+.callout line {
+    stroke: rgba(244, 244, 242, 0.45);
+    stroke-width: 0.75;
+}
+
+.macro {
+    --frame: 1;
+    position: absolute;
+    right: 4.5vw;
+    bottom: 7svh;
+    width: 24vw;
+    height: 28svh;
+}
+
+/* Viewfinder corners instead of a full outline. */
+.corner {
+    position: absolute;
+    z-index: 1;
+    width: 14px;
+    height: 14px;
+    border: 0 solid rgba(244, 244, 242, 0.85);
+    opacity: var(--frame);
+    pointer-events: none;
+}
+
+.corner:nth-of-type(1) {
+    top: -1px;
+    left: -1px;
+    border-top-width: 1px;
+    border-left-width: 1px;
+}
+
+.corner:nth-of-type(2) {
+    top: -1px;
+    right: -1px;
+    border-top-width: 1px;
+    border-right-width: 1px;
+}
+
+.corner:nth-of-type(3) {
+    bottom: -1px;
+    left: -1px;
+    border-bottom-width: 1px;
+    border-left-width: 1px;
+}
+
+.corner:nth-of-type(4) {
+    bottom: -1px;
+    right: -1px;
+    border-bottom-width: 1px;
+    border-right-width: 1px;
+}
+
+.macroLabel,
+.status {
+    position: absolute;
+    left: 0;
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    opacity: var(--frame);
+}
+
+.macroLabel {
+    top: -24px;
+    color: #b9babd;
+}
+
+.status {
+    bottom: -26px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--dim);
+    transition: color 120ms;
+}
+
+.status span {
+    width: 6px;
+    height: 6px;
+    border: 1px solid var(--dim);
+    transition: background 80ms, border-color 80ms, box-shadow 80ms;
+}
+
+.statusOn {
+    color: var(--white);
+}
+
+.statusOn span {
+    border-color: var(--white);
+    background: var(--white);
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.8);
+}
+
+/* ---- Catalog: an inverted, paper-white plate ----------------------------------------- */
+
+.catalog {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: 100svh;
+    color: var(--ink);
+}
+
+.catalog > .sectionLabel {
+    position: absolute;
+    top: 9svh;
+    left: var(--gutter);
+    z-index: 1;
+    color: var(--dim);
+}
+
+.catalogView {
+    position: relative;
+    height: 100svh;
+}
+
+/* The paper fills only this column: an opaque section would hide the 3D view beneath. */
+.rows {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 100svh;
+    list-style: none;
+    padding: 0 var(--gutter) 0 3vw;
+    background: var(--paper);
+}
+
+.rows li {
+    border-top: 1px solid rgba(11, 11, 12, 0.14);
+}
+
+.rows li:last-child {
+    border-bottom: 1px solid rgba(11, 11, 12, 0.14);
+}
+
+.row {
+    display: flex;
+    align-items: baseline;
+    gap: 26px;
+    width: 100%;
+    padding: 24px 0;
+    border: none;
+    background: none;
+    color: rgba(11, 11, 12, 0.32);
+    font: 300 clamp(30px, 3.4vw, 54px) / 1 var(--sans);
+    letter-spacing: -0.035em;
+    text-align: left;
+    cursor: pointer;
+    transition: color 300ms;
+}
+
+.row:hover,
+.rowOn {
+    color: var(--ink);
+}
+
+.rowIndex {
+    color: var(--grey);
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.2em;
+}
+
+.rowText {
+    max-height: 0;
+    overflow: hidden;
+    max-width: 42ch;
+    padding-left: 48px;
+    color: #45464a;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.6;
+    opacity: 0;
+    transition: max-height 450ms, opacity 350ms, padding 450ms;
+}
+
+.rowTextOn {
+    max-height: 160px;
+    padding-bottom: 24px;
+    opacity: 1;
+}
+
+/* ---- Final plate ------------------------------------------------------------------------ */
+
+.ad {
+    position: relative;
+    height: 220svh;
+}
+
+.adText {
+    position: absolute;
+    top: 50%;
+    left: var(--gutter);
+    transform: translateY(-50%);
+    width: min(44vw, 640px);
+}
+
+.adTitle {
+    margin-top: 18px;
+    font-size: clamp(96px, 15vw, 260px);
+    font-weight: 200;
+    line-height: 0.82;
+    letter-spacing: -0.07em;
+}
+
+.adLine {
+    margin-top: 22px;
+    color: #a9aaad;
+    font-size: clamp(16px, 1.5vw, 22px);
+    font-weight: 300;
+}
+
+/* ---- Live travel gauge ---------------------------------------------------------------- */
+
+.gauge {
+    --travel: 0;
+    width: min(340px, 72%);
+    margin-top: 26px;
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--grey);
+}
+
+.gaugeHead {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.gaugeHead > span:last-child {
+    color: var(--white);
+    font-variant-numeric: tabular-nums;
+}
+
+.gaugeTrack {
+    position: relative;
+    height: 1px;
+    background: rgba(244, 244, 242, 0.2);
+}
+
+.gaugeFill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: calc(var(--travel) * 100%);
+    background: var(--white);
+}
+
+.gaugeTick {
+    position: absolute;
+    top: -5px;
+    width: 1px;
+    height: 11px;
+    background: var(--white);
+}
+
+.gaugeFoot {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px;
+    color: var(--dim);
+}
+
+.gaugeFoot > span:nth-child(2) {
+    position: absolute;
+    transform: translateX(-50%);
+}
+
+/* ---- Catalog callouts ----------------------------------------------------------------- */
+
+/* Fixed layer: markers are positioned in viewport pixels from the 3D projection. */
+.markers {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+}
+
+.marker {
+    position: absolute;
+    top: -14px;
+    left: -14px;
+    width: 28px;
+    height: 28px;
+    border: 1px solid rgba(11, 11, 12, 0.55);
+    border-radius: 50%;
+    background: rgba(236, 235, 231, 0.85);
+    color: var(--ink);
+    font: 500 9px/1 var(--mono);
+    letter-spacing: 0.06em;
+    opacity: 0;
+    pointer-events: auto;
+    cursor: pointer;
+    transition: opacity 250ms, background 200ms, color 200ms;
+}
+
+.markerOn,
+.marker:hover {
+    background: var(--ink);
+    color: var(--paper);
+}
+
+/* ---- Final plate specs ---------------------------------------------------------------- */
+
+/* Three spec cells separated by hairlines, like a product plate. */
+.adSpecs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin-top: 40px;
+    border-top: 1px solid rgba(244, 244, 242, 0.14);
+    border-bottom: 1px solid rgba(244, 244, 242, 0.14);
+}
+
+.adSpecs > div {
+    padding: 18px 18px 18px 0;
+}
+
+.adSpecs > div + div {
+    padding-left: 18px;
+    border-left: 1px solid rgba(244, 244, 242, 0.14);
+}
+
+.adSpecs dt {
+    color: var(--grey);
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+}
+
+.adSpecs dd {
+    margin-top: 12px;
+    font-size: clamp(18px, 1.6vw, 24px);
+    font-weight: 300;
+    letter-spacing: -0.01em;
+}
+
+.adPress {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    margin-top: 36px;
+}
+
+.adKey {
+    width: 168px;
+    height: 44px;
+    border: 1px solid rgba(244, 244, 242, 0.5);
+    border-radius: 2px;
+    background: transparent;
+    color: var(--white);
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.42em;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: background 90ms, color 90ms, transform 90ms, border-color 90ms;
+}
+
+.adKey:hover {
+    border-color: var(--white);
+}
+
+.adKey[data-down] {
+    background: var(--white);
+    color: var(--ink);
+    transform: translateY(2px);
+}
+
+.adStatus {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--dim);
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+}
+
+.adStatus span {
+    width: 6px;
+    height: 6px;
+    border: 1px solid var(--dim);
+    transition: background 80ms, border-color 80ms, box-shadow 80ms;
+}
+
+.adCue {
+    position: absolute;
+    right: var(--gutter);
+    top: 9svh;
+    color: var(--dim);
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+}
+
+/* ---- Press scene (from "До первой буквы") -------------------------------------------- */
+
+.press {
+    height: 360svh;
+}
+
+.pressText {
+    position: absolute;
+    top: 50%;
+    left: var(--gutter);
+    transform: translateY(-50%);
+    width: min(34vw, 520px);
+}
+
+.pressTag {
+    margin-top: 36px;
+    color: var(--white);
+    font: 500 11px/1 var(--mono);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+}
+
+.pressCaption {
+    margin-top: 22px;
+    font-size: clamp(30px, 3.4vw, 56px);
+    font-weight: 300;
+    line-height: 1.08;
+    letter-spacing: -0.035em;
+    animation: rise 500ms both;
+}
+
+@keyframes rise {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+}
+
+.signal {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 36px;
+    color: var(--dim);
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    transition: color 120ms;
+}
+
+.signal span {
+    width: 6px;
+    height: 6px;
+    border: 1px solid var(--dim);
+    transition: background 80ms, border-color 80ms, box-shadow 80ms;
+}
+
+.signalOn {
+    color: var(--white);
+}
+
+.signalOn span {
+    border-color: var(--white);
+    background: var(--white);
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.8);
+}
+
+/* Vertical travel scale at the right edge: a hairline, three marks and a moving tick. */
+.scale {
+    position: absolute;
+    top: 22svh;
+    right: calc(var(--gutter) + 150px);
+    width: 1px;
+    height: 56svh;
+}
+
+.scaleTrack {
+    position: absolute;
+    inset: 0;
+    background: rgba(244, 244, 242, 0.2);
+}
+
+.scaleIndicator {
+    position: absolute;
+    inset: 0;
+    will-change: transform;
+}
+
+.scaleIndicator span {
+    position: absolute;
+    top: -1px;
+    left: -10px;
+    width: 21px;
+    height: 2px;
+    background: var(--white);
+}
+
+.scaleMark {
+    position: absolute;
+    left: 22px;
+    transform: translateY(-50%);
+    color: var(--dim);
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.scaleMark::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: -22px;
+    width: 7px;
+    height: 1px;
+    background: var(--grey);
+}
+
+.scaleMarkOn {
+    color: var(--white);
+}
+
+.scaleReadout {
+    position: absolute;
+    bottom: calc(100% + 26px);
+    left: -10px;
+    color: var(--white);
+    font: 500 11px/1 var(--mono);
+    letter-spacing: 0.16em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* ---- Macro scenes (from VIOLET / 01) --------------------------------------------------- */
+
+.pinned {
+    height: 300svh;
+}
+
+.sceneLabel {
+    position: absolute;
+    top: 9svh;
+    left: var(--gutter);
+}
+
+/* One short line per scene, set large and light, revealed late in the scroll. */
+.caption {
+    position: absolute;
+    left: var(--gutter);
+    bottom: 12svh;
+    font-size: clamp(44px, 6.4vw, 110px);
+    font-weight: 200;
+    line-height: 0.95;
+    letter-spacing: -0.055em;
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 700ms, transform 700ms;
+}
+
+.on {
+    opacity: 1;
+    transform: none;
+}
+
+.onPaper {
+    color: var(--ink);
+}
+
+.onPaper .sceneLabel {
+    color: var(--dim);
+}
+
+/* ---- Portrait ------------------------------------------------------------------------- */
+
+@media (orientation: portrait) {
+    .pressText {
+        top: 10svh;
+        transform: none;
+        width: calc(100% - 2 * var(--gutter) - 70px);
+    }
+
+    .scale {
+        top: auto;
+        right: calc(var(--gutter) + 8px);
+        bottom: 9svh;
+        height: 30svh;
+    }
+
+    .scaleReadout {
+        left: auto;
+        right: -10px;
+    }
+
+    .scaleMark {
+        display: none;
+    }
+
+    .caption {
+        bottom: 9svh;
+    }
+
+    .heroText {
+        top: 10svh;
+        transform: none;
+        width: calc(100% - 2 * var(--gutter));
+    }
+
+    .scrollCue {
+        display: none;
+    }
+
+    .catalog {
+        grid-template-columns: 1fr;
+    }
+
+    .catalogView {
+        height: 60svh;
+    }
+
+    .rows {
+        min-height: auto;
+        padding: 6svh var(--gutter) 10svh;
+    }
+
+    .adText {
+        top: 10svh;
+        transform: none;
+        width: calc(100% - 2 * var(--gutter));
+    }
+
+    /* Pinned to the screen bottom, so it is shown only while the final plate fills it. */
+    .adPress {
+        position: fixed;
+        left: var(--gutter);
+        bottom: 6svh;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 300ms;
+    }
+
+    .adPressOn {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    .adCue {
+        display: none;
+    }
+
+    /* Only the top mark on narrow screens; the bottom ones collide with content. */
+    .mark:nth-child(2),
+    .mark:nth-child(3) {
+        display: none;
+    }
+}

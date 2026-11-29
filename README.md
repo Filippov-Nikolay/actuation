@@ -6,9 +6,31 @@ Next.js and React Three Fiber. The home page lists the variants.
 | Route | What it is |
 | --- | --- |
 | `/` | Index of the variants |
+| `/mechanism` | "Механизм": the favorite scenes of all three, in the monochrome style |
 | `/actuation-mono` | "Точка срабатывания", one press seen from outside and inside (main) |
 | `/violet` | VIOLET / 01, a product campaign page |
 | `/switch` | "До первой буквы", the scroll-driven landing |
+
+## "Механизм" (`/mechanism`)
+
+A compilation of the best-liked scenes of the other three pages, all restyled in the
+monochrome edition's ink-and-paper look:
+
+1. **01 — Нажатие:** the hero of `/actuation-mono` (two cameras, one press, the macro
+   window growing into the teardown).
+2. **02 — Ход:** the press frozen by the scroll from `/switch`. Scroll drives the stem,
+   cover and base turn see-through, the leaf closes at the actuation point and a
+   vertical scale marks rest, actuation and full travel.
+3. **03 — Пружина:** the spring macro from `/violet`; the camera pulls out and the
+   stem drops in and compresses it.
+4. **04 — Устройство:** the catalog on paper from `/actuation-mono`.
+5. **05 — Корпус:** "Всё на своём месте." from `/violet`, cover and base parting under
+   a top-down camera.
+6. **06 — Целиком:** the final plate from `/actuation-mono`.
+
+Six Views share one canvas. Shadow-casting lights redraw their own shadow map only
+when their scene moves (`light.shadow.autoUpdate = false`), so two scenes on screen
+at once never consume each other's update.
 
 ## "Точка срабатывания" (`/actuation-mono`)
 
@@ -115,7 +137,9 @@ Other scripts: `npm run build`, `npm start`, `npm run lint`.
 | `components/landing/Stage.tsx` | The single 3D canvas: camera choreography, press, x-ray, explode, part picking |
 | `components/landing/Finale.tsx` | Rhythm recording, strip and replay |
 | `components/landing/story.ts` | Shared mutable story state read by the 3D scene every frame |
-| `components/actuation-mono/` | "Точка срабатывания": shots, press driver, contact leaf split, page |
+| `components/mechanism/` | "Механизм": the compilation page and its shots |
+| `components/actuation-mono/` | "Точка срабатывания": shots, press driver, page |
+| `components/switch/contactLeaves.ts` | Splits the contact group into a fixed and a hinged moving leaf |
 | `components/violet/` | VIOLET / 01: shots, shared state, keycap shadow mask, page |
 | `components/switch/instance.ts` | Independent switch copies for multi-shot pages (shared geometry, own materials) |
 | `components/switch/sound.ts` | Synthesized switch sounds (press, release, latch snap) |
