@@ -421,7 +421,7 @@ export default function Mechanism() {
                 </section>
 
                 {/* 3. Engineering catalog */}
-                <section ref={catalogRef} className={s.catalog}>
+                <section ref={catalogRef} className={`${s.catalog} ${s.onPaper}`}>
                     <p className={s.sectionLabel}>04 — Устройство</p>
                     {/* Numbered callouts riding on the parts, like a technical drawing. */}
                     <div className={s.markers} aria-hidden>

@@ -85,9 +85,23 @@ function pose(rig: Rig, travel: number, closure: number, explode: (name: PartNam
     rig.leafPivot.quaternion.setFromAxisAngle(rig.leafAxis, rig.closeAngle * closure);
 }
 
-/** Shows or hides the parts that would block a close look at the contact pads. */
-function showOccluders(rig: Rig, visible: boolean) {
-    for (const name of ["housing base", "upper housing", "spring"] as PartName[]) rig.inst.parts[name].mesh.visible = visible;
+/** Parts that would block a close look at the contact pads. */
+const OCCLUDERS: PartName[] = ["housing base", "upper housing", "spring"];
+
+/** Puts the occluders in the transparent pass once, so fading them never recompiles. */
+function prepareOccluders(rig: Rig) {
+    for (const name of OCCLUDERS) rig.inst.parts[name].material.transparent = true;
+}
+
+/** Fades the occluders in (0 hidden .. 1 solid) instead of switching them on in one frame. */
+function fadeOccluders(rig: Rig, amount: number) {
+    for (const name of OCCLUDERS) {
+        const part = rig.inst.parts[name];
+        part.mesh.visible = amount > 0.002;
+        part.material.opacity = amount;
+        // While see-through they must not hide each other or the leaf behind them.
+        part.material.depthWrite = amount > 0.98;
+    }
 }
 
 /** World-space point between the contact pads. */
@@ -236,7 +250,6 @@ export function MainShot() {
 
     return (
         <>
-            <color attach="background" args={[INK]} />
             <PerspectiveCamera ref={cameraRef} makeDefault fov={26} near={0.1} far={100} />
             <MonoStudio />
             <primitive object={rig.inst.scene} />
@@ -258,6 +271,8 @@ export function MacroShot() {
     const gap = useMemo(() => new THREE.Vector3(), []);
     const look = useMemo(() => new THREE.Vector3(), []);
 
+    useEffect(() => prepareOccluders(rig), [rig]);
+
     useFrame(() => {
         const camera = cameraRef.current;
         if (!camera) return;
@@ -269,16 +284,19 @@ export function MacroShot() {
         const rest = ease(clamp01((out - 0.25) / 0.6));
         pose(rig, act.travel, act.closure, (name) => (name === "Gold cross point" ? leafOut : rest));
 
-        // Up close the housings and spring would block the view of the pads; they come
-        // into the frame once the leaf (and the camera with it) is clear of the base.
-        showOccluders(rig, leafOut > 0.7);
+        // Up close the housings and spring would block the view of the pads; they fade in
+        // as the leaf (and the camera with it) clears the base.
+        fadeOccluders(rig, ease(clamp01((leafOut - 0.45) / 0.5)));
 
         gapWorld(rig, gap);
         const ts = ease(clamp01((out - 0.3) / 0.7));
         look.lerpVectors(gap, TEARDOWN.target, ts);
-        // Distance grows geometrically: the pads stay readable while the frame widens.
+        // Distance grows geometrically: the pads stay readable while the frame widens. The
+        // pull starts briskly: lingering a fraction of a millimetre from the flat leaf
+        // faces fills the screen with bare polygons and specular shimmer.
         const far = act.portrait ? TEARDOWN.tallDist : TEARDOWN.dist;
-        const dist = MACRO.dist * Math.pow(far / MACRO.dist, out);
+        const pull = 1 - Math.pow(1 - out, 1.7);
+        const dist = MACRO.dist * Math.pow(far / MACRO.dist, pull);
         placeCamera(camera, look, lerp(MACRO.az, TEARDOWN.az, ts), lerp(MACRO.el, TEARDOWN.el, ts), dist);
 
         // Light slides across the bend while the macro fills the screen.
@@ -288,6 +306,8 @@ export function MacroShot() {
 
     return (
         <>
+            {/* Opaque, unlike the other shots: the small window sits over the main shot.
+                It only ever sits on ink, so trailing the scroll by a frame cannot show. */}
             <color attach="background" args={[INK]} />
             <PerspectiveCamera ref={cameraRef} makeDefault fov={30} near={0.005} far={100} />
             <MonoStudio ambient={0.5} />
@@ -363,7 +383,6 @@ export function CatalogShot() {
 
     return (
         <>
-            <color attach="background" args={[PAPER]} />
             <PerspectiveCamera ref={cameraRef} makeDefault fov={28} near={0.1} far={100} />
             <MonoStudio paper />
             <primitive object={rig.inst.scene} />
@@ -453,7 +472,6 @@ export function AdShot() {
 
     return (
         <>
-            <color attach="background" args={[INK]} />
             {/* Fog melts the floor into the backdrop before it can draw a horizon. */}
             <fog ref={fogRef} attach="fog" args={[INK, 6, 13]} />
             <PerspectiveCamera ref={cameraRef} makeDefault fov={24} near={0.1} far={100} />
@@ -545,7 +563,6 @@ export function PressShot() {
 
     return (
         <>
-            <color attach="background" args={[INK]} />
             <PerspectiveCamera ref={cameraRef} makeDefault fov={28} near={0.1} far={100} />
             <MonoStudio ambient={0.6} />
             <primitive object={rig.inst.scene} />
@@ -588,7 +605,6 @@ export function SpringShot() {
 
     return (
         <>
-            <color attach="background" args={[INK]} />
             <PerspectiveCamera ref={cameraRef} makeDefault fov={30} near={0.05} far={100} />
             <MonoStudio ambient={0.5} />
             {/* A long hard strip from the side: one bright line runs along every coil. */}
@@ -636,7 +652,6 @@ export function HousingShot() {
 
     return (
         <>
-            <color attach="background" args={[PAPER]} />
             <PerspectiveCamera ref={cameraRef} makeDefault fov={30} near={0.1} far={100} />
             <MonoStudio paper />
             <directionalLight

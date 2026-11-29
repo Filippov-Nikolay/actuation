@@ -14,6 +14,8 @@
     color: var(--white);
     font-family: var(--sans);
     -webkit-font-smoothing: antialiased;
+    /* Own stacking context: section backgrounds sit under the canvas, content above it. */
+    isolation: isolate;
 }
 
 .canvas {
@@ -23,9 +25,37 @@
     pointer-events: none;
 }
 
+/*
+ * Layering. Section backgrounds are HTML (z 0) under the fixed canvas (z 1), and the
+ * scenes render with a transparent background. The canvas trails the page scroll by a
+ * frame; if it also painted the backgrounds, their edges would tear apart from the HTML.
+ * .main stays out of the stacking order, so its sections' layers can sit on both sides
+ * of the canvas.
+ */
 .main {
     position: relative;
+}
+
+.main > section {
+    position: relative;
+}
+
+.main > section > * {
+    position: relative;
     z-index: 2;
+}
+
+.main > section > .sticky {
+    position: sticky;
+}
+
+.main > section > .markers {
+    position: fixed;
+    z-index: 3;
+}
+
+.main > section > .sectionLabel {
+    position: absolute;
 }
 
 .fill {
@@ -315,7 +345,6 @@
     height: 100svh;
 }
 
-/* The paper fills only this column: an opaque section would hide the 3D view beneath. */
 .rows {
     display: flex;
     flex-direction: column;
@@ -323,7 +352,6 @@
     min-height: 100svh;
     list-style: none;
     padding: 0 var(--gutter) 0 3vw;
-    background: var(--paper);
 }
 
 .rows li {
@@ -761,6 +789,14 @@
 
 .onPaper {
     color: var(--ink);
+}
+
+.onPaper::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: var(--paper);
 }
 
 .onPaper .sceneLabel {
