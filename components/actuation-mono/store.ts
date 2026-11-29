@@ -1,0 +1,65 @@
+/** Catalog entries; both housings share one entry ("housing"). */
+export type CatalogKey = "stem" | "housing" | "spring" | "contacts";
+
+/**
+ * Shared mutable state. DOM handlers write it, the scene reads it every frame. Only the
+ * discrete bits (contact closed, catalog pick) are broadcast through subscribe().
+ */
+export const act = {
+    /** Space (or the on-screen key) is held. */
+    holding: false,
+    /** Stem travel as a fraction of full travel, damped once per frame by the driver. */
+    travel: 0,
+    /** Contact leaf closure, 0 open .. 1 touching. */
+    closure: 0,
+    /** The contact is closed (travel passed the actuation point). */
+    closed: false,
+    /** Scroll progress through the pinned hero, 0..1: window expands, then the camera pulls out. */
+    hero: 0,
+    /** Scroll progress through the pinned final plate, 0..1: drives the turntable. */
+    ad: 0,
+    /** The final plate fills the screen, so Space presses the switch there too. */
+    adActive: false,
+    /** Contact pad position in the main shot, in viewport pixels, for the callout line. */
+    anchor: { x: 0, y: 0, ok: false },
+    picked: null as CatalogKey | null,
+    /** Catalog part centers projected into the catalog view, 0..1 from its top-left corner. */
+    markers: {
+        stem: { x: 0, y: 0, ok: false },
+        housing: { x: 0, y: 0, ok: false },
+        spring: { x: 0, y: 0, ok: false },
+        contacts: { x: 0, y: 0, ok: false },
+    } as Record<CatalogKey, { x: number; y: number; ok: boolean }>,
+    portrait: false,
+};
+
+type Listener = () => void;
+const listeners = new Set<Listener>();
+let version = 0;
+
+export const subscribeAct = (fn: Listener) => {
+    listeners.add(fn);
+    return () => {
+        listeners.delete(fn);
+    };
+};
+
+export const actVersion = () => version;
+
+export function emitAct() {
+    version++;
+    listeners.forEach((fn) => fn());
+    actFrame.request();
+}
+
+export const actFrame = { request: () => {} };
+
+/** Picks a catalog entry (or none) and notifies subscribers. */
+export function setPicked(key: CatalogKey | null) {
+    if (act.picked === key) return;
+    act.picked = key;
+    emitAct();
+}
+
+/** Fraction of the hero scroll spent expanding the macro window to full screen. */
+export const EXPAND_END = 0.32;

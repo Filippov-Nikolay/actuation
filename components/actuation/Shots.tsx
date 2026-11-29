@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Environment, Lightformer, MeshReflectorMaterial, PerspectiveCamera, useEnvironment } from "@react-three/drei";
+import { Environment, Lightformer, PerspectiveCamera, useEnvironment } from "@react-three/drei";
 import * as THREE from "three";
 import { ACTUATION, HDRI_URL, TRAVEL, ease, type PartName } from "../switch/model";
 import { useSwitchInstance as useAnySwitch, type SwitchInstance } from "../switch/instance";
@@ -14,11 +14,7 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const deg = THREE.MathUtils.degToRad;
 const lerp = THREE.MathUtils.lerp;
 
-/** Near-black backdrop of the dark scenes. */
-export const INK = "#0b0b0c";
-/** Warm off-white of the inverted catalog scene. */
-export const PAPER = "#ecebe7";
-
+export const GRAPHITE = "#191b1f";
 
 // ---------------------------------------------------------------------------------------
 // Rigging: the shared switch plus a flexing contact leaf
@@ -55,7 +51,7 @@ function rigContacts(inst: SwitchInstance): Rig {
     return rig;
 }
 
-/** Graphite-cover switch (violet stem and base, gold contacts) with its contact leaf rigged. */
+/** Graphite-cover switch with its contact leaf rigged. VIOLET 01 palette. */
 function useRig() {
     const inst = useAnySwitch({ graphiteCover: true });
     return useMemo(() => rigContacts(inst), [inst]);
@@ -71,14 +67,10 @@ const EXPLODE: Record<PartName, [number, number, number]> = {
 };
 
 /** Applies press travel, leaf closure and per-part explode amounts to a rig. */
-const EXPLODE_VEC = Object.fromEntries(
-    Object.entries(EXPLODE).map(([k, v]) => [k, new THREE.Vector3(...v)]),
-) as Record<PartName, THREE.Vector3>;
-
 function pose(rig: Rig, travel: number, closure: number, explode: (name: PartName) => number) {
     const { parts, springLength } = rig.inst;
     for (const [name, part] of Object.entries(parts) as [PartName, SwitchInstance["parts"][PartName]][]) {
-        part.obj.position.copy(part.rest).addScaledVector(EXPLODE_VEC[name], explode(name));
+        part.obj.position.copy(part.rest).addScaledVector(new THREE.Vector3(...EXPLODE[name]), explode(name));
     }
     parts.Stem.obj.position.y -= travel * TRAVEL;
     parts.spring.obj.scale.setY(1 - (travel * TRAVEL) / springLength);
@@ -94,10 +86,8 @@ function showOccluders(rig: Rig, visible: boolean) {
 const gapWorld = (rig: Rig, out = new THREE.Vector3()) =>
     rig.inst.parts["Gold cross point"].mesh.localToWorld(out.copy(rig.gapCenter));
 
-const orbit = new THREE.Vector3();
-
 function placeCamera(camera: THREE.PerspectiveCamera, target: THREE.Vector3, az: number, el: number, dist: number, shift = 0) {
-    camera.position.copy(target).add(orbit.setFromSphericalCoords(dist, deg(90 - el), deg(az)));
+    camera.position.copy(target).add(new THREE.Vector3().setFromSphericalCoords(dist, deg(90 - el), deg(az)));
     camera.lookAt(target);
     const offset = -shift * 2 * Math.tan(deg(camera.fov) / 2) * camera.aspect * camera.getFilmWidth();
     if (Math.abs(camera.filmOffset - offset) > 1e-6) {
@@ -107,77 +97,23 @@ function placeCamera(camera: THREE.PerspectiveCamera, target: THREE.Vector3, az:
 }
 
 /**
- * Neutral studio: low ambient, a hard side key, and long strip softboxes whose
- * reflections draw the dark cover as thin white lines. One small warm light finds the
- * gold contact inside the housing; it is the only warm note on the page.
+ * Industrial lighting: little ambient, a cold side key, and a long rectangular source
+ * behind the dark cover that draws its edge as a thin white line.
  */
-function MonoStudio({ ambient = 0.55, paper = false }: { ambient?: number; paper?: boolean }) {
+function ColdStudio({ ambient = 0.6 }: { ambient?: number }) {
     const map = useEnvironment({ files: HDRI_URL });
     return (
         <>
-            <Environment map={map} environmentIntensity={paper ? 1.1 : ambient} environmentRotation={[0, -Math.PI / 2, 0]}>
-                <Lightformer form="rect" intensity={8} position={[0.5, 2.2, -5]} scale={[10, 0.5, 1]} />
-                <Lightformer form="rect" intensity={4} position={[-6, 1, 1]} rotation-y={Math.PI / 2} scale={[0.6, 7, 1]} />
-                <Lightformer form="rect" intensity={2} position={[0, 6, 0]} rotation-x={Math.PI / 2} scale={[6, 6, 1]} />
+            <Environment map={map} environmentIntensity={ambient} environmentRotation={[0, -Math.PI / 2, 0]}>
+                <Lightformer form="rect" intensity={7} color="#eef3ff" position={[0.5, 2.2, -5]} scale={[9, 0.7, 1]} />
+                <Lightformer form="rect" intensity={1.5} color="#dfe6ff" position={[-6, 1, 1]} rotation-y={Math.PI / 2} scale={[1, 5, 1]} />
             </Environment>
-            <directionalLight position={[-6, 3, 3]} intensity={paper ? 1.6 : 2.6} />
-            <directionalLight position={[2, 4, -6]} intensity={1.6} />
-            <pointLight position={[0.6, 0, 1.6]} intensity={2.2} distance={3} decay={2} color="#ffbf72" />
+            <directionalLight position={[-6, 3, 3]} intensity={3} color="#dbe6ff" />
+            <directionalLight position={[2, 4, -6]} intensity={1.8} color="#ffffff" />
+            {/* The only warm light: it finds the gold contact inside the housing. */}
+            <pointLight position={[0.6, 0, 1.6]} intensity={2.5} distance={3} decay={2} color="#ffbf72" />
         </>
     );
-}
-
-// ---------------------------------------------------------------------------------------
-// Warmup: compile each view's programs before it scrolls into sight
-// ---------------------------------------------------------------------------------------
-
-/** Views queue here so their warmups run one after another, not in a single long task. */
-let warmQueue: Promise<void> = Promise.resolve();
-
-/**
- * drei's Preload only compiles the root scene; every View is a separate portal scene with
- * its own lights and fog, so its shaders would otherwise compile the first time it comes
- * on screen and stall the scroll. Mount inside a View, after the shot.
- *
- * compileAsync lets the driver link programs in parallel; one render into a tiny target
- * then also builds what compile cannot reach (shadow depth, reflector blur passes).
- */
-export function Warmup() {
-    const gl = useThree((s) => s.gl);
-    const scene = useThree((s) => s.scene);
-    const camera = useThree((s) => s.camera);
-    useEffect(() => {
-        let cancelled = false;
-        warmQueue = warmQueue.then(async () => {
-            if (cancelled) return;
-            const hidden: THREE.Object3D[] = [];
-            scene.traverse((o) => {
-                if (!o.visible) {
-                    hidden.push(o);
-                    o.visible = true;
-                }
-            });
-            try {
-                await gl.compileAsync(scene, camera);
-                if (cancelled) return;
-                const target = new THREE.WebGLRenderTarget(8, 8);
-                const prev = gl.getRenderTarget();
-                gl.setRenderTarget(target);
-                gl.shadowMap.needsUpdate = true;
-                gl.render(scene, camera);
-                gl.setRenderTarget(prev);
-                target.dispose();
-            } finally {
-                hidden.forEach((o) => (o.visible = false));
-            }
-            // Let a frame through between views.
-            await new Promise((r) => requestAnimationFrame(r));
-        });
-        return () => {
-            cancelled = true;
-        };
-    }, [gl, scene, camera]);
-    return null;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -229,13 +165,14 @@ export function MainShot() {
         act.anchor.x = (left ?? 0) + ((probe.x + 1) / 2) * width;
         act.anchor.y = (top ?? 0) + ((1 - probe.y) / 2) * height;
         act.anchor.ok = probe.z < 1;
+        state.gl.shadowMap.needsUpdate = true;
     });
 
     return (
         <>
-            <color attach="background" args={[INK]} />
+            <color attach="background" args={[GRAPHITE]} />
             <PerspectiveCamera ref={cameraRef} makeDefault fov={26} near={0.1} far={100} />
-            <MonoStudio />
+            <ColdStudio />
             <primitive object={rig.inst.scene} />
         </>
     );
@@ -255,7 +192,7 @@ export function MacroShot() {
     const gap = useMemo(() => new THREE.Vector3(), []);
     const look = useMemo(() => new THREE.Vector3(), []);
 
-    useFrame(() => {
+    useFrame((state) => {
         const camera = cameraRef.current;
         if (!camera) return;
         const e = act.hero;
@@ -281,13 +218,14 @@ export function MacroShot() {
         // Light slides across the bend while the macro fills the screen.
         const sweep = clamp01(e / EXPAND_END);
         glintRef.current?.position.setFromSphericalCoords(6, deg(70), deg(lerp(-150, -30, sweep)));
+        state.gl.shadowMap.needsUpdate = true;
     });
 
     return (
         <>
-            <color attach="background" args={[INK]} />
+            <color attach="background" args={[GRAPHITE]} />
             <PerspectiveCamera ref={cameraRef} makeDefault fov={30} near={0.005} far={100} />
-            <MonoStudio ambient={0.5} />
+            <ColdStudio ambient={0.45} />
             <directionalLight ref={glintRef} intensity={2.5} color="#fff4e0" />
             <primitive object={rig.inst.scene} />
         </>
@@ -311,7 +249,7 @@ export function CatalogShot() {
     const invalidate = useThree((s) => s.invalidate);
     const state = useRef<{ look: THREE.Vector3; az: number; el: number; dist: number; dims: Map<THREE.Material, number> } | null>(null);
 
-    useFrame((_, rawDt) => {
+    useFrame((frame, rawDt) => {
         const camera = cameraRef.current;
         if (!camera) return;
         const dt = Math.min(rawDt, 0.05);
@@ -323,14 +261,15 @@ export function CatalogShot() {
         // Focus: lean toward the picked part's center; the spring also tips up a little so
         // its coils open from a row of arcs into a spiral.
         const picked = act.picked ? PICK_PARTS[act.picked] : null;
-        const want = WANT.copy(TEARDOWN.target);
+        const want = TEARDOWN.target.clone();
         let az = -35;
         let el = 10;
         let dist = act.portrait ? 15 : 12;
         if (picked) {
-            BOX.makeEmpty();
-            picked.forEach((n) => BOX.expandByObject(parts[n].mesh));
-            want.lerp(BOX.getCenter(CENTER), 0.7);
+            const box = new THREE.Box3();
+            picked.forEach((n) => box.expandByObject(parts[n].mesh));
+            const c = box.getCenter(new THREE.Vector3());
+            want.lerp(c, 0.7);
             dist *= 0.72;
             if (act.picked === "spring") el = 26;
             if (act.picked === "contacts") az = -20;
@@ -340,10 +279,8 @@ export function CatalogShot() {
         st.el = damp(st.el, el, 4, dt);
         st.dist = damp(st.dist, dist, 4, dt);
         placeCamera(camera, st.look, st.az, st.el, st.dist);
-        camera.updateMatrixWorld();
-        projectMarkers(rig, camera);
 
-        // Everything but the picked part steps back toward the paper.
+        // Everything but the picked part steps back into the dark.
         let moving = Math.abs(st.dist - dist) > 1e-3 || st.look.distanceToSquared(want) > 1e-6;
         for (const [name, part] of Object.entries(parts) as [PartName, SwitchInstance["parts"][PartName]][]) {
             const goal = picked && !picked.includes(name) ? 1 : 0;
@@ -351,47 +288,21 @@ export function CatalogShot() {
             const next = damp(cur, goal, 6, dt);
             if (Math.abs(next - cur) > 1e-4) moving = true;
             st.dims.set(part.material, next);
-            // On paper, unpicked parts fade toward the backdrop rather than into black.
-            part.material.color.copy(baseColor(part.material)).lerp(PAPER_COLOR, 0.82 * next);
+            part.material.color.copy(baseColor(part.material)).multiplyScalar(1 - 0.85 * next);
             part.material.envMapIntensity = baseEnv(part.material) * (1 - 0.9 * next);
         }
+        frame.gl.shadowMap.needsUpdate = true;
         if (moving) invalidate();
     });
 
     return (
         <>
-            <color attach="background" args={[PAPER]} />
+            <color attach="background" args={[GRAPHITE]} />
             <PerspectiveCamera ref={cameraRef} makeDefault fov={28} near={0.1} far={100} />
-            <MonoStudio paper />
+            <ColdStudio />
             <primitive object={rig.inst.scene} />
         </>
     );
-}
-
-const PAPER_COLOR = new THREE.Color(PAPER);
-const WANT = new THREE.Vector3();
-const BOX = new THREE.Box3();
-const CENTER = new THREE.Vector3();
-
-/**
- * Writes each catalog part's position within the view (0..1) for the HTML callouts.
- * The page maps it onto the view element's live rectangle; the size a View reports is
- * not in viewport coordinates, so it cannot be used for that directly.
- */
-function projectMarkers(rig: Rig, camera: THREE.Camera) {
-    const box = BOX;
-    const p = CENTER;
-    for (const [key, names] of Object.entries(PICK_PARTS) as [CatalogKey, PartName[]][]) {
-        box.makeEmpty();
-        // The base alone anchors the housing callout; the cover floats far above it.
-        const anchor = key === "housing" ? (["housing base"] as PartName[]) : names;
-        anchor.forEach((n) => box.expandByObject(rig.inst.parts[n].mesh));
-        box.getCenter(p).project(camera);
-        const m = act.markers[key];
-        m.x = (p.x + 1) / 2;
-        m.y = (1 - p.y) / 2;
-        m.ok = p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1;
-    }
 }
 
 /** The undimmed color and reflection strength of a material, remembered on first use. */
@@ -415,76 +326,39 @@ function baseEnv(mat: THREE.MeshPhysicalMaterial) {
 export function AdShot() {
     const rig = useRig();
     const cameraRef = useRef<THREE.PerspectiveCamera>(null);
-    const spotRef = useRef<THREE.SpotLight>(null);
-    const fogRef = useRef<THREE.Fog>(null);
-    const target = useMemo(() => new THREE.Vector3(0, 0.15, 0), []);
-    const shadowPose = useRef(-1);
+    const target = useMemo(() => new THREE.Vector3(0, 0.1, 0), []);
 
     useFrame((state) => {
         const camera = cameraRef.current;
         if (!camera) return;
-        // The press works here too: the final plate is the last chance to feel it.
-        pose(rig, act.travel, act.closure, () => 0);
-        // Turntable: scrolling walks the camera a third of the way around the switch,
-        // easing in a little closer and lower as it goes.
-        const t = ease(act.ad);
-        const az = lerp(-78, -18, t);
-        const el = lerp(9, 4, t);
-        const dist = (act.portrait ? 18 : 8.6) * lerp(1, 0.9, t);
-        // Portrait: aim above the switch so it sits under the stacked text.
-        target.set(0, act.portrait ? 1.25 : 0.15, 0);
-        placeCamera(camera, target, az, el, dist, act.portrait ? 0 : 0.24);
-        // Fog follows the camera distance: the switch stays clear, the floor beyond fades.
-        if (fogRef.current) {
-            fogRef.current.near = dist - 2.5;
-            fogRef.current.far = dist + 4.5;
-        }
-        if (spotRef.current) spotRef.current.target.position.set(0, rig.inst.floorY, 0);
-        // The turntable moves the camera, not the light: the shadow only changes with the press.
-        const key = act.travel + act.closure * 1e-3;
-        if (key !== shadowPose.current) {
-            shadowPose.current = key;
-            state.gl.shadowMap.needsUpdate = true;
-        }
+        pose(rig, 0, 0, () => 0);
+        placeCamera(camera, target, -55, 6, act.portrait ? 12 : 8.4, act.portrait ? 0 : 0.27);
+        state.gl.shadowMap.needsUpdate = true;
     });
 
     return (
         <>
-            <color attach="background" args={[INK]} />
-            {/* Fog melts the floor into the backdrop before it can draw a horizon. */}
-            <fog ref={fogRef} attach="fog" args={[INK, 6, 13]} />
+            <color attach="background" args={[GRAPHITE]} />
+            <fog attach="fog" args={[GRAPHITE, 9, 22]} />
             <PerspectiveCamera ref={cameraRef} makeDefault fov={24} near={0.1} far={100} />
-            <MonoStudio ambient={0.2} />
-            {/* A cone from above: a pool of light on the floor, darkness all around. */}
-            <spotLight
-                ref={spotRef}
-                position={[0.6, 9, 1.2]}
-                angle={0.32}
-                penumbra={0.9}
-                intensity={480}
-                decay={2}
+            <ColdStudio ambient={0.3} />
+            <directionalLight
+                position={[-4, 7, 3]}
+                intensity={1.6}
                 castShadow
                 shadow-mapSize={[1024, 1024]}
-                shadow-bias={-0.0004}
+                shadow-bias={-0.0005}
                 shadow-normalBias={0.03}
+                shadow-camera-left={-4}
+                shadow-camera-right={4}
+                shadow-camera-top={4}
+                shadow-camera-bottom={-4}
             />
             <primitive object={rig.inst.scene} />
-            {/* Dark glossy plinth: a soft, blurred reflection grounds the switch. */}
+            {/* Matte graphite ground; fog melts its far edge into the backdrop. */}
             <mesh rotation-x={-Math.PI / 2} position={[0, rig.inst.floorY, 0]} receiveShadow>
-                <planeGeometry args={[60, 60]} />
-                <MeshReflectorMaterial
-                    color="#070708"
-                    roughness={0.9}
-                    metalness={0.4}
-                    mirror={0.35}
-                    blur={[300, 90]}
-                    mixBlur={1}
-                    mixStrength={1.6}
-                    resolution={512}
-                    depthScale={1}
-                    minDepthThreshold={0.6}
-                    maxDepthThreshold={1.2}
-                />
+                <planeGeometry args={[80, 80]} />
+                <meshStandardMaterial color="#1d2024" roughness={0.92} metalness={0} />
             </mesh>
         </>
     );
