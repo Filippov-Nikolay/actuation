@@ -2,11 +2,11 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Preload, View } from "@react-three/drei";
+import { View } from "@react-three/drei";
 import * as THREE from "three";
 import { playPress, playRelease, setSoundEnabled } from "../switch/sound";
 import { ACTUATION, TRAVEL, UNITS_PER_MM } from "../switch/model";
-import { AdShot, CatalogShot, Driver, MacroShot, MainShot } from "./Shots";
+import { AdShot, CatalogShot, Driver, MacroShot, MainShot, Warmup } from "./Shots";
 import { EXPAND_END, act, actFrame, actVersion, setPicked, subscribeAct, type CatalogKey } from "./store";
 import s from "./actuation.module.css";
 
@@ -16,7 +16,12 @@ const useAct = () => {
 };
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+/** The canvas covers the whole viewport, so the pixel ratio is the main cost knob. */
+const dpr: [number, number] = [1, 1.5];
 const ease = (t: number) => t * t * (3 - 2 * t);
+
+/** Which DOM overlays need per-frame updates; written by the scroll handler. */
+const overlay = { callout: true, catalog: false };
 
 const CATALOG: { key: CatalogKey; title: string; text: string }[] = [
     { key: "stem", title: "Шток", text: "Фиолетовая деталь, которая ходит вместе с клавишей. Её боковая ножка держит контактную пластину отведённой, пока клавиша наверху." },
@@ -106,6 +111,9 @@ export default function Actuation() {
             const ad = adRef.current?.getBoundingClientRect();
             act.ad = ad ? clamp01(-ad.top / Math.max(1, ad.height - vh)) : 0;
             act.adActive = !!ad && ad.top <= vh * 0.15 && ad.bottom >= vh * 0.85;
+            const cat = catalogRef.current?.getBoundingClientRect();
+            overlay.catalog = !!cat && cat.bottom > 0 && cat.top < vh;
+            overlay.callout = act.hero < EXPAND_END * 0.4;
             if (act.hero > 0.05 && !act.adActive && act.holding) hold(false);
 
             // Interpolate the window's box from its corner slot to the full viewport.
@@ -146,31 +154,36 @@ export default function Actuation() {
 
     useEffect(() => {
         let raf = 0;
+        let shownTravel = -1;
+        let markersShown = true;
         const tick = () => {
+            raf = requestAnimationFrame(tick);
             const line = lineRef.current;
             const m = macroRef.current;
-            if (line && m) {
+            if (line && m && overlay.callout) {
                 const box = m.getBoundingClientRect();
                 line.setAttribute("x1", String(box.left));
                 line.setAttribute("y1", String(box.top));
                 line.setAttribute("x2", String(act.anchor.x));
                 line.setAttribute("y2", String(act.anchor.y));
                 line.style.opacity = act.anchor.ok ? String(1 - clamp01(act.hero / (EXPAND_END * 0.4))) : "0";
-            }
+            } else if (line && line.style.opacity !== "0") line.style.opacity = "0";
             // Live travel readout under the SPACE key.
-            gaugeRef.current?.style.setProperty("--travel", String(act.travel));
-            if (readoutRef.current) readoutRef.current.textContent = (act.travel * TRAVEL_MM).toFixed(1);
+            if (act.travel !== shownTravel) {
+                shownTravel = act.travel;
+                gaugeRef.current?.style.setProperty("--travel", String(act.travel));
+                if (readoutRef.current) readoutRef.current.textContent = (act.travel * TRAVEL_MM).toFixed(1);
+            }
             // Numbered callouts on the catalog parts, only while the catalog is on screen.
-            const cat = catalogRef.current?.getBoundingClientRect();
-            const catalogVisible = !!cat && cat.bottom > 0 && cat.top < window.innerHeight;
-            const view = catalogViewRef.current?.getBoundingClientRect();
+            if (!overlay.catalog && !markersShown) return;
+            markersShown = overlay.catalog;
+            const view = overlay.catalog ? catalogViewRef.current?.getBoundingClientRect() : undefined;
             for (const [key, el] of Object.entries(markerRefs.current) as [CatalogKey, HTMLButtonElement | null][]) {
                 if (!el) continue;
                 const m = act.markers[key];
                 if (view) el.style.transform = `translate(${view.left + m.x * view.width}px, ${view.top + m.y * view.height}px)`;
-                el.style.opacity = catalogVisible && m.ok ? "1" : "0";
+                el.style.opacity = overlay.catalog && m.ok ? "1" : "0";
             }
-            raf = requestAnimationFrame(tick);
         };
         raf = requestAnimationFrame(tick);
         return () => cancelAnimationFrame(raf);
@@ -216,14 +229,17 @@ export default function Actuation() {
                 eventPrefix="client"
                 frameloop="demand"
                 shadows="percentage"
-                dpr={[1, 1.5]}
+                dpr={dpr}
                 gl={{ alpha: true, antialias: true, powerPreference: "high-performance", toneMapping: THREE.NeutralToneMapping }}
+                onCreated={({ gl }) => {
+                    // Shadows are redrawn only when a shot asks for it (see AdShot).
+                    gl.shadowMap.autoUpdate = false;
+                }}
             >
                 <FrameBridge />
                 <ClearEachFrame />
                 <Driver />
                 <View.Port />
-                <Preload all />
             </Canvas>
 
             {/* Hairline frame around the viewport, with small corner marks, like a catalog plate. */}
@@ -243,6 +259,7 @@ export default function Actuation() {
                         <View className={s.fill} visible={!expanded} index={1}>
                             <Suspense fallback={null}>
                                 <MainShot />
+                                <Warmup />
                             </Suspense>
                         </View>
 
@@ -305,6 +322,7 @@ export default function Actuation() {
                             <View className={s.fill} index={2}>
                                 <Suspense fallback={null}>
                                     <MacroShot />
+                                    <Warmup />
                                 </Suspense>
                             </View>
                             <p className={`${s.status} ${closed ? s.statusOn : ""}`}>
@@ -358,6 +376,7 @@ export default function Actuation() {
                         <View className={s.fill}>
                             <Suspense fallback={null}>
                                 <CatalogShot />
+                                <Warmup />
                             </Suspense>
                         </View>
                     </div>
@@ -386,6 +405,7 @@ export default function Actuation() {
                         <View className={s.fill}>
                             <Suspense fallback={null}>
                                 <AdShot />
+                                <Warmup />
                             </Suspense>
                         </View>
                         <div className={s.adText}>

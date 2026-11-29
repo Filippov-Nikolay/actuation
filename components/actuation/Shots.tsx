@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, MeshReflectorMaterial, PerspectiveCamera, useEnvironment } from "@react-three/drei";
 import * as THREE from "three";
@@ -71,10 +71,14 @@ const EXPLODE: Record<PartName, [number, number, number]> = {
 };
 
 /** Applies press travel, leaf closure and per-part explode amounts to a rig. */
+const EXPLODE_VEC = Object.fromEntries(
+    Object.entries(EXPLODE).map(([k, v]) => [k, new THREE.Vector3(...v)]),
+) as Record<PartName, THREE.Vector3>;
+
 function pose(rig: Rig, travel: number, closure: number, explode: (name: PartName) => number) {
     const { parts, springLength } = rig.inst;
     for (const [name, part] of Object.entries(parts) as [PartName, SwitchInstance["parts"][PartName]][]) {
-        part.obj.position.copy(part.rest).addScaledVector(new THREE.Vector3(...EXPLODE[name]), explode(name));
+        part.obj.position.copy(part.rest).addScaledVector(EXPLODE_VEC[name], explode(name));
     }
     parts.Stem.obj.position.y -= travel * TRAVEL;
     parts.spring.obj.scale.setY(1 - (travel * TRAVEL) / springLength);
@@ -90,8 +94,10 @@ function showOccluders(rig: Rig, visible: boolean) {
 const gapWorld = (rig: Rig, out = new THREE.Vector3()) =>
     rig.inst.parts["Gold cross point"].mesh.localToWorld(out.copy(rig.gapCenter));
 
+const orbit = new THREE.Vector3();
+
 function placeCamera(camera: THREE.PerspectiveCamera, target: THREE.Vector3, az: number, el: number, dist: number, shift = 0) {
-    camera.position.copy(target).add(new THREE.Vector3().setFromSphericalCoords(dist, deg(90 - el), deg(az)));
+    camera.position.copy(target).add(orbit.setFromSphericalCoords(dist, deg(90 - el), deg(az)));
     camera.lookAt(target);
     const offset = -shift * 2 * Math.tan(deg(camera.fov) / 2) * camera.aspect * camera.getFilmWidth();
     if (Math.abs(camera.filmOffset - offset) > 1e-6) {
@@ -119,6 +125,59 @@ function MonoStudio({ ambient = 0.55, paper = false }: { ambient?: number; paper
             <pointLight position={[0.6, 0, 1.6]} intensity={2.2} distance={3} decay={2} color="#ffbf72" />
         </>
     );
+}
+
+// ---------------------------------------------------------------------------------------
+// Warmup: compile each view's programs before it scrolls into sight
+// ---------------------------------------------------------------------------------------
+
+/** Views queue here so their warmups run one after another, not in a single long task. */
+let warmQueue: Promise<void> = Promise.resolve();
+
+/**
+ * drei's Preload only compiles the root scene; every View is a separate portal scene with
+ * its own lights and fog, so its shaders would otherwise compile the first time it comes
+ * on screen and stall the scroll. Mount inside a View, after the shot.
+ *
+ * compileAsync lets the driver link programs in parallel; one render into a tiny target
+ * then also builds what compile cannot reach (shadow depth, reflector blur passes).
+ */
+export function Warmup() {
+    const gl = useThree((s) => s.gl);
+    const scene = useThree((s) => s.scene);
+    const camera = useThree((s) => s.camera);
+    useEffect(() => {
+        let cancelled = false;
+        warmQueue = warmQueue.then(async () => {
+            if (cancelled) return;
+            const hidden: THREE.Object3D[] = [];
+            scene.traverse((o) => {
+                if (!o.visible) {
+                    hidden.push(o);
+                    o.visible = true;
+                }
+            });
+            try {
+                await gl.compileAsync(scene, camera);
+                if (cancelled) return;
+                const target = new THREE.WebGLRenderTarget(8, 8);
+                const prev = gl.getRenderTarget();
+                gl.setRenderTarget(target);
+                gl.shadowMap.needsUpdate = true;
+                gl.render(scene, camera);
+                gl.setRenderTarget(prev);
+                target.dispose();
+            } finally {
+                hidden.forEach((o) => (o.visible = false));
+            }
+            // Let a frame through between views.
+            await new Promise((r) => requestAnimationFrame(r));
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [gl, scene, camera]);
+    return null;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -170,7 +229,6 @@ export function MainShot() {
         act.anchor.x = (left ?? 0) + ((probe.x + 1) / 2) * width;
         act.anchor.y = (top ?? 0) + ((1 - probe.y) / 2) * height;
         act.anchor.ok = probe.z < 1;
-        state.gl.shadowMap.needsUpdate = true;
     });
 
     return (
@@ -197,7 +255,7 @@ export function MacroShot() {
     const gap = useMemo(() => new THREE.Vector3(), []);
     const look = useMemo(() => new THREE.Vector3(), []);
 
-    useFrame((state) => {
+    useFrame(() => {
         const camera = cameraRef.current;
         if (!camera) return;
         const e = act.hero;
@@ -223,7 +281,6 @@ export function MacroShot() {
         // Light slides across the bend while the macro fills the screen.
         const sweep = clamp01(e / EXPAND_END);
         glintRef.current?.position.setFromSphericalCoords(6, deg(70), deg(lerp(-150, -30, sweep)));
-        state.gl.shadowMap.needsUpdate = true;
     });
 
     return (
@@ -254,7 +311,7 @@ export function CatalogShot() {
     const invalidate = useThree((s) => s.invalidate);
     const state = useRef<{ look: THREE.Vector3; az: number; el: number; dist: number; dims: Map<THREE.Material, number> } | null>(null);
 
-    useFrame((frame, rawDt) => {
+    useFrame((_, rawDt) => {
         const camera = cameraRef.current;
         if (!camera) return;
         const dt = Math.min(rawDt, 0.05);
@@ -266,15 +323,14 @@ export function CatalogShot() {
         // Focus: lean toward the picked part's center; the spring also tips up a little so
         // its coils open from a row of arcs into a spiral.
         const picked = act.picked ? PICK_PARTS[act.picked] : null;
-        const want = TEARDOWN.target.clone();
+        const want = WANT.copy(TEARDOWN.target);
         let az = -35;
         let el = 10;
         let dist = act.portrait ? 15 : 12;
         if (picked) {
-            const box = new THREE.Box3();
-            picked.forEach((n) => box.expandByObject(parts[n].mesh));
-            const c = box.getCenter(new THREE.Vector3());
-            want.lerp(c, 0.7);
+            BOX.makeEmpty();
+            picked.forEach((n) => BOX.expandByObject(parts[n].mesh));
+            want.lerp(BOX.getCenter(CENTER), 0.7);
             dist *= 0.72;
             if (act.picked === "spring") el = 26;
             if (act.picked === "contacts") az = -20;
@@ -299,7 +355,6 @@ export function CatalogShot() {
             part.material.color.copy(baseColor(part.material)).lerp(PAPER_COLOR, 0.82 * next);
             part.material.envMapIntensity = baseEnv(part.material) * (1 - 0.9 * next);
         }
-        frame.gl.shadowMap.needsUpdate = true;
         if (moving) invalidate();
     });
 
@@ -314,6 +369,9 @@ export function CatalogShot() {
 }
 
 const PAPER_COLOR = new THREE.Color(PAPER);
+const WANT = new THREE.Vector3();
+const BOX = new THREE.Box3();
+const CENTER = new THREE.Vector3();
 
 /**
  * Writes each catalog part's position within the view (0..1) for the HTML callouts.
@@ -321,8 +379,8 @@ const PAPER_COLOR = new THREE.Color(PAPER);
  * not in viewport coordinates, so it cannot be used for that directly.
  */
 function projectMarkers(rig: Rig, camera: THREE.Camera) {
-    const box = new THREE.Box3();
-    const p = new THREE.Vector3();
+    const box = BOX;
+    const p = CENTER;
     for (const [key, names] of Object.entries(PICK_PARTS) as [CatalogKey, PartName[]][]) {
         box.makeEmpty();
         // The base alone anchors the housing callout; the cover floats far above it.
@@ -360,6 +418,7 @@ export function AdShot() {
     const spotRef = useRef<THREE.SpotLight>(null);
     const fogRef = useRef<THREE.Fog>(null);
     const target = useMemo(() => new THREE.Vector3(0, 0.15, 0), []);
+    const shadowPose = useRef(-1);
 
     useFrame((state) => {
         const camera = cameraRef.current;
@@ -381,7 +440,12 @@ export function AdShot() {
             fogRef.current.far = dist + 4.5;
         }
         if (spotRef.current) spotRef.current.target.position.set(0, rig.inst.floorY, 0);
-        state.gl.shadowMap.needsUpdate = true;
+        // The turntable moves the camera, not the light: the shadow only changes with the press.
+        const key = act.travel + act.closure * 1e-3;
+        if (key !== shadowPose.current) {
+            shadowPose.current = key;
+            state.gl.shadowMap.needsUpdate = true;
+        }
     });
 
     return (
@@ -413,10 +477,10 @@ export function AdShot() {
                     roughness={0.9}
                     metalness={0.4}
                     mirror={0.35}
-                    blur={[400, 120]}
+                    blur={[300, 90]}
                     mixBlur={1}
                     mixStrength={1.6}
-                    resolution={1024}
+                    resolution={512}
                     depthScale={1}
                     minDepthThreshold={0.6}
                     maxDepthThreshold={1.2}
