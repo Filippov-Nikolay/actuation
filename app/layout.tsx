@@ -12,10 +12,10 @@ export const metadata: Metadata = {
   applicationName: "Actuation",
   icons: {
     icon: [
-      { url: "/favicon.ico?v=2", sizes: "16x16 32x32 48x48 64x64", type: "image/x-icon" },
-      { url: "/icon.svg?v=2", sizes: "any", type: "image/svg+xml" },
+      { url: "/favicon.ico?v=4", sizes: "16x16 32x32 48x48 64x64", type: "image/x-icon" },
+      { url: "/icon.svg?v=4", sizes: "any", type: "image/svg+xml" },
     ],
-    shortcut: "/favicon.ico?v=2",
+    shortcut: "/favicon.ico?v=4",
   },
   description: "An interactive 3D model of a mechanical keyboard switch",
 };
