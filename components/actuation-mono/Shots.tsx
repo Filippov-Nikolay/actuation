@@ -6,7 +6,7 @@ import { Environment, Lightformer, MeshReflectorMaterial, PerspectiveCamera, use
 import * as THREE from "three";
 import { ACTUATION, HDRI_URL, TRAVEL, ease, type PartName } from "../switch/model";
 import { useSwitchInstance as useAnySwitch, type SwitchInstance } from "../switch/instance";
-import { splitContactLeaves } from "./contactLeaves";
+import { splitContactLeaves } from "../switch/contactLeaves";
 import { EXPAND_END, act, emitAct, type CatalogKey } from "./store";
 
 const damp = THREE.MathUtils.damp;
