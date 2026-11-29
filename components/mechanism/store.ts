@@ -88,3 +88,9 @@ export const springPhase = (q: number) => ({
     enter: smooth(unit((q - 0.3) / 0.3)),
     press: smooth(unit((q - 0.62) / 0.3)),
 });
+
+/**
+ * Share of the final plate's scroll spent assembling the switch: the light comes up and
+ * the parts drop into place one by one. The turntable and the last press follow.
+ */
+export const AD_ASSEMBLED = 0.34;

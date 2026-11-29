@@ -4,10 +4,10 @@ import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStor
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { View } from "@react-three/drei";
 import * as THREE from "three";
-import { playPress, playRelease, setSoundEnabled } from "../switch/sound";
+import { playPress, playRelease, playSnap, setSoundEnabled } from "../switch/sound";
 import { ACTUATION, TRAVEL, UNITS_PER_MM } from "../switch/model";
 import { AdShot, CatalogShot, Driver, HousingShot, MacroShot, MainShot, PressShot, SpringShot, Warmup } from "./Shots";
-import { EXPAND_END, act, actFrame, actVersion, setPicked, subscribeAct, springPhase, travelFromScroll, type CatalogKey } from "./store";
+import { AD_ASSEMBLED, EXPAND_END, act, actFrame, actVersion, setPicked, subscribeAct, springPhase, travelFromScroll, type CatalogKey } from "./store";
 import s from "./mechanism.module.css";
 
 const useAct = () => {
@@ -117,6 +117,7 @@ export default function Mechanism() {
     const [scrolled, setScrolled] = useState(false);
     const heroTextRef = useRef<HTMLDivElement>(null);
     const [adActive, setAdActive] = useState(false);
+    const [adStage, setAdStage] = useState(0);
     const [sound, setSound] = useState(false);
     const [presses, setPresses] = useState(0);
 
@@ -146,7 +147,13 @@ export default function Mechanism() {
             act.hero = r ? clamp01(-r.top / Math.max(1, r.height - vh)) : 0;
             const ad = adRef.current?.getBoundingClientRect();
             act.ad = ad ? clamp01(-ad.top / Math.max(1, ad.height - vh)) : 0;
-            act.adActive = !!ad && ad.top <= vh * 0.15 && ad.bottom >= vh * 0.85;
+            const wasAssembled = act.adActive;
+            // The final plate takes the press only once its switch is assembled.
+            act.adActive = !!ad && ad.top <= vh * 0.15 && ad.bottom >= vh * 0.85 && act.ad >= AD_ASSEMBLED;
+            // The stem seats with the latch click.
+            if (act.adActive && !wasAssembled && act.ad < AD_ASSEMBLED + 0.08) playSnap();
+            // Its type comes in step by step with the assembly: title, line, figures, key.
+            setAdStage(act.ad <= 0 ? 0 : act.ad < 0.08 ? 1 : act.ad < 0.16 ? 2 : act.ad < AD_ASSEMBLED ? 3 : 4);
             const cat = catalogRef.current?.getBoundingClientRect();
             overlay.catalog = !!cat && cat.bottom > 0 && cat.top < vh;
             // The catalog walks through the parts on its own as it scrolls: one part per
@@ -602,7 +609,7 @@ export default function Mechanism() {
                                 <Warmup />
                             </Suspense>
                         </View>
-                        <div className={s.adText}>
+                        <div className={s.adText} data-stage={adStage}>
                             <p className={s.sectionLabel}>06 — Целиком</p>
                             <p className={s.adTitle}>N°01</p>
                             <p className={s.adLine}>Вся механика одного нажатия.</p>
@@ -642,7 +649,7 @@ export default function Mechanism() {
                                 </p>
                             </div>
                         </div>
-                        <p className={s.adCue} aria-hidden>
+                        <p className={`${s.adCue} ${adStage >= 4 ? s.on : ""}`} aria-hidden>
                             Прокрути — вид 360°
                         </p>
                     </div>

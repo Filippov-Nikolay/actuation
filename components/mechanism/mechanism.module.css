@@ -430,9 +430,81 @@
 
 /* ---- Final plate ------------------------------------------------------------------------ */
 
+/* Longer pin: the first third assembles the switch, the rest turns it. */
 .ad {
     position: relative;
-    height: 220svh;
+    height: 340svh;
+}
+
+/*
+ * The plate's type arrives in steps (data-stage, set from the scroll): label and title,
+ * the line, the figures one by one, and the SPACE key last, once the stem has seated.
+ */
+.adText > * {
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 700ms, transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.adText .adTitle {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(40px);
+    transition: opacity 400ms, transform 1100ms cubic-bezier(0.2, 0.7, 0.2, 1), clip-path 1100ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.adText[data-stage="1"] > :nth-child(-n + 2),
+.adText[data-stage="2"] > :nth-child(-n + 3),
+.adText[data-stage="3"] > :nth-child(-n + 4),
+.adText[data-stage="4"] > * {
+    opacity: 1;
+    transform: none;
+}
+
+.adText[data-stage="1"] .adTitle,
+.adText[data-stage="2"] .adTitle,
+.adText[data-stage="3"] .adTitle,
+.adText[data-stage="4"] .adTitle {
+    clip-path: inset(0 0 -10% 0);
+}
+
+/* Spec cells follow each other in. */
+.adSpecs > div {
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 600ms, transform 600ms;
+}
+
+.adText[data-stage="3"] .adSpecs > div,
+.adText[data-stage="4"] .adSpecs > div {
+    opacity: 1;
+    transform: none;
+}
+
+.adSpecs > div:nth-child(2) {
+    transition-delay: 140ms;
+}
+
+.adSpecs > div:nth-child(3) {
+    transition-delay: 280ms;
+}
+
+/* The key draws itself in from the left, then its status follows. */
+.adText .adKey {
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path 700ms cubic-bezier(0.2, 0.7, 0.2, 1), background 90ms, color 90ms, transform 90ms, border-color 90ms;
+}
+
+.adText[data-stage="4"] .adKey {
+    clip-path: inset(0 0 0 0);
+}
+
+.adText .adStatus {
+    opacity: 0;
+    transition: opacity 500ms 450ms;
+}
+
+.adText[data-stage="4"] .adStatus {
+    opacity: 1;
 }
 
 .adText {
@@ -633,7 +705,13 @@
     transition: background 80ms, border-color 80ms, box-shadow 80ms;
 }
 
+/* Shown once the switch is assembled, when the turntable starts. */
+.adCue:not(.on) {
+    opacity: 0;
+}
+
 .adCue {
+    transition: opacity 600ms 300ms;
     position: absolute;
     right: var(--gutter);
     top: 9svh;
@@ -1038,13 +1116,14 @@
         position: fixed;
         left: var(--gutter);
         bottom: 6svh;
-        opacity: 0;
         pointer-events: none;
-        transition: opacity 300ms;
+    }
+
+    .adText .adPress:not(.adPressOn) {
+        opacity: 0;
     }
 
     .adPressOn {
-        opacity: 1;
         pointer-events: auto;
     }
 

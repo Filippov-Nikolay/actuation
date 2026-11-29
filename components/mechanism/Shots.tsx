@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { ACTUATION, HDRI_URL, TRAVEL, UNITS_PER_MM, ease, type PartName } from "../switch/model";
 import { showOnly, useSwitchInstance as useAnySwitch, type SwitchInstance } from "../switch/instance";
 import { splitContactLeaves } from "../switch/contactLeaves";
-import { EXPAND_END, act, emitAct, springPhase, travelFromScroll, type CatalogKey } from "./store";
+import { AD_ASSEMBLED, EXPAND_END, act, emitAct, springPhase, travelFromScroll, type CatalogKey } from "./store";
 
 const damp = THREE.MathUtils.damp;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -438,6 +438,32 @@ function baseEnv(mat: THREE.MeshPhysicalMaterial) {
 // Ad shot: assembled, standing on a matte graphite plane
 // ---------------------------------------------------------------------------------------
 
+/** How far above its seat each part waits before the final plate assembles it. */
+const DROP: Record<PartName, number> = {
+    "housing base": 0,
+    "Gold cross point": 2.4,
+    spring: 3.1,
+    "upper housing": 3.8,
+    Stem: 4.6,
+};
+/** Assembly order, as windows of the assembly progress: base to stem, like on the line. */
+const ASSEMBLY: Record<PartName, [number, number]> = {
+    "housing base": [0, 0.3],
+    "Gold cross point": [0.12, 0.45],
+    spring: [0.28, 0.6],
+    "upper housing": [0.45, 0.8],
+    Stem: [0.62, 1],
+};
+
+/** The press pose, with each part still hanging above its seat until `a` brings it down. */
+function poseAssembly(rig: Rig, a: number) {
+    pose(rig, act.travel, act.closure, () => 0);
+    for (const [name, part] of Object.entries(rig.inst.parts) as [PartName, SwitchInstance["parts"][PartName]][]) {
+        const [from, to] = ASSEMBLY[name];
+        part.obj.position.y += DROP[name] * (1 - ease(clamp01((a - from) / (to - from))));
+    }
+}
+
 export function AdShot() {
     const rig = useRig();
     const cameraRef = useRef<THREE.PerspectiveCamera>(null);
@@ -449,13 +475,18 @@ export function AdShot() {
     useFrame(() => {
         const camera = cameraRef.current;
         if (!camera) return;
-        // The press works here too: the final plate is the last chance to feel it.
-        pose(rig, act.travel, act.closure, () => 0);
+        // Entrance: the spotlight comes up on the bare base, then the other parts drop
+        // into place one after another. After that the press works here too.
+        const a = clamp01(act.ad / AD_ASSEMBLED);
+        poseAssembly(rig, a);
+        const light = ease(clamp01(act.ad / (AD_ASSEMBLED * 0.35)));
+        if (spotRef.current) spotRef.current.intensity = 480 * light;
         // Turntable: scrolling walks the camera a third of the way around the switch,
-        // easing in a little closer and lower as it goes.
-        const t = ease(act.ad);
+        // easing in a little closer and lower as it goes. It starts while the last parts
+        // land, and the camera looks down a little more during the assembly.
+        const t = ease(clamp01((act.ad - AD_ASSEMBLED * 0.6) / (1 - AD_ASSEMBLED * 0.6)));
         const az = lerp(-78, -18, t);
-        const el = lerp(9, 4, t);
+        const el = lerp(lerp(17, 9, ease(a)), 4, t);
         const dist = (act.portrait ? 18 : 8.6) * lerp(1, 0.9, t);
         // Portrait: aim above the switch so it sits under the stacked text.
         target.set(0, act.portrait ? 1.25 : 0.15, 0);
@@ -466,8 +497,9 @@ export function AdShot() {
             fogRef.current.far = dist + 4.5;
         }
         if (spotRef.current) spotRef.current.target.position.set(0, rig.inst.floorY, 0);
-        // The turntable moves the camera, not the light: the shadow only changes with the press.
-        const key = act.travel + act.closure * 1e-3;
+        // The turntable moves the camera, not the light: the shadow only changes with the
+        // assembly and the press.
+        const key = a * 10 + act.travel + act.closure * 1e-3;
         if (spotRef.current && key !== shadowPose.current) {
             shadowPose.current = key;
             spotRef.current.shadow.needsUpdate = true;
