@@ -4,18 +4,18 @@ import Mechanism from "@/components/mechanism/Mechanism";
 
 const manrope = Manrope({
   variable: "--font-manrope",
-  subsets: ["latin", "cyrillic"],
+  subsets: ["latin"],
 });
 
 const plexMono = IBM_Plex_Mono({
   variable: "--font-plex-mono",
-  subsets: ["latin", "cyrillic"],
+  subsets: ["latin"],
   weight: ["500", "600"],
 });
 
 export const metadata: Metadata = {
-  title: "N°01 — Механизм",
-  description: "Одно нажатие механического переключателя: снаружи, изнутри и по деталям.",
+  title: "N°01 — Mechanism",
+  description: "One press of a mechanical keyboard switch: from the outside, inside, and part by part.",
 };
 
 export default function Home() {

@@ -21,14 +21,9 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const dpr: [number, number] = [1, 1.5];
 const ease = (t: number) => t * t * (3 - 2 * t);
 
-/** "нажатие / нажатия / нажатий" for a count. */
+/** English singular and plural labels for the press counter. */
 function pluralPresses(n: number) {
-    const tens = n % 100;
-    const ones = n % 10;
-    if (tens >= 11 && tens <= 14) return "нажатий";
-    if (ones === 1) return "нажатие";
-    if (ones >= 2 && ones <= 4) return "нажатия";
-    return "нажатий";
+    return n === 1 ? "press" : "presses";
 }
 
 /** Hero scroll range over which the headline fades; Space works until it is gone. */
@@ -39,10 +34,10 @@ const HERO_TEXT_END = 0.2;
 const overlay = { callout: true, catalog: false, housing: false };
 
 const CATALOG: { key: CatalogKey; title: string; text: string }[] = [
-    { key: "stem", title: "Шток", text: "Фиолетовая деталь, которая ходит вместе с клавишей. Её боковая ножка держит контактную пластину отведённой, пока клавиша наверху." },
-    { key: "housing", title: "Корпус", text: "Графитовая крышка и фиолетовое основание. Защёлки держат их вместе, направляющие ведут шток строго по оси." },
-    { key: "spring", title: "Пружина", text: "Сжимается при нажатии и возвращает шток. В боковом свете витки читаются как ряд серебряных дуг." },
-    { key: "contacts", title: "Контактная группа", text: "Две позолоченные пластины. Когда шток проходит точку срабатывания, подвижная пластина ложится на неподвижную и замыкает цепь." },
+    { key: "stem", title: "Stem", text: "The violet part that moves with the keycap. Its side leg holds the contact leaf away while the key is at rest." },
+    { key: "housing", title: "Housing", text: "A graphite upper housing and a violet base. Clips hold them together, while guides keep the stem moving straight along its axis." },
+    { key: "spring", title: "Spring", text: "Compresses as you press and returns the stem when you release. Side lighting reveals the coils as a series of silver arcs." },
+    { key: "contacts", title: "Contact assembly", text: "Two gold-plated contact leaves. At the actuation point, the moving leaf meets the fixed leaf and closes the circuit." },
 ];
 
 /** Full travel and actuation point in millimetres, as modelled (MX standard). */
@@ -51,11 +46,11 @@ const ACTUATION_MM = TRAVEL_MM * ACTUATION;
 
 /** Captions of the press scene, one per stretch of stem travel. */
 const PRESS_STAGES = [
-    { tag: "Покой", text: "Пружина держит шток наверху. Прокручивай медленно." },
-    { tag: "Ход", text: "Палец уже движется. Сигнала ещё нет." },
-    { tag: "Срабатывание", text: "Вот здесь контакты замыкаются." },
-    { tag: "Ход после срабатывания", text: "Клавиша ещё движется. Сигнал уже ушёл." },
-    { tag: "Полный ход", text: "Срабатывание и дно — два разных момента." },
+    { tag: "At rest", text: "The spring holds the stem at rest. Scroll slowly." },
+    { tag: "Travel", text: "The key is moving. No signal yet." },
+    { tag: "Actuation", text: "This is where the contacts close." },
+    { tag: "Post-travel", text: "The key keeps moving. The signal has already been sent." },
+    { tag: "Total travel", text: "Actuation and bottom-out happen at different points." },
 ];
 /**
  * Spring chart geometry (SVG units): force grows linearly with travel and does not start
@@ -391,7 +386,7 @@ export default function Mechanism() {
                 <span className={s.mark}>Violet / Graphite</span>
             </div>
             <button type="button" className={s.sound} onClick={toggleSound} aria-pressed={sound}>
-                {sound ? "Звук — вкл" : "Звук — выкл"}
+                {sound ? "Sound — on" : "Sound — off"}
             </button>
 
             <main className={s.main}>
@@ -407,13 +402,13 @@ export default function Mechanism() {
                         </View>
 
                         <div ref={heroTextRef} className={s.heroText}>
-                            <p className={s.eyebrow}>01 — Нажатие</p>
+                            <p className={s.eyebrow}>01 — Keypress</p>
                             <h1 className={s.title}>
-                                Точка
+                                Actuation
                                 <br />
-                                срабатывания.
+                                point.
                             </h1>
-                            <p className={s.lead}>Нажми пробел и посмотри, что происходит внутри.</p>
+                            <p className={s.lead}>Hold the space bar to see what happens inside.</p>
                             <button
                                 ref={keyRef}
                                 type="button"
@@ -425,16 +420,16 @@ export default function Mechanism() {
                                 onPointerUp={() => hold(false)}
                                 onPointerCancel={() => hold(false)}
                                 onContextMenu={(e) => e.preventDefault()}
-                                aria-label="Пробел: удерживай, чтобы нажать"
+                                aria-label="Space bar: hold to press the switch"
                             >
                                 SPACE
                             </button>
                             {/* Live stem travel, with the actuation point marked on the scale. */}
                             <div ref={gaugeRef} className={s.gauge} aria-hidden>
                                 <div className={s.gaugeHead}>
-                                    <span>Ход</span>
+                                    <span>Travel</span>
                                     <span>
-                                        <span ref={readoutRef}>0.0</span> / {TRAVEL_MM.toFixed(1)} мм
+                                        <span ref={readoutRef}>0.0</span> / {TRAVEL_MM.toFixed(1)} mm
                                     </span>
                                 </div>
                                 <div className={s.gaugeTrack}>
@@ -443,7 +438,7 @@ export default function Mechanism() {
                                 </div>
                                 <div className={s.gaugeFoot}>
                                     <span>0</span>
-                                    <span style={{ left: `${ACTUATION * 100}%` }}>срабатывание</span>
+                                    <span style={{ left: `${ACTUATION * 100}%` }}>actuation</span>
                                     <span>{TRAVEL_MM.toFixed(0)}</span>
                                 </div>
                             </div>
@@ -459,7 +454,7 @@ export default function Mechanism() {
 
                         {/* The macro window: lives in the corner, then grows to fill the screen. */}
                         <div ref={macroRef} className={s.macro}>
-                            <p className={s.macroLabel}>Контакт · макро</p>
+                            <p className={s.macroLabel}>Contact · macro</p>
                             {/* Viewfinder corners instead of a full outline. */}
                             <span className={s.corner} />
                             <span className={s.corner} />
@@ -473,15 +468,15 @@ export default function Mechanism() {
                             </View>
                             <p className={`${s.status} ${closed ? s.statusOn : ""}`}>
                                 <span />
-                                {closed ? "Контакт замкнут" : "Контакт разомкнут"}
+                                {closed ? "Contacts closed" : "Contacts open"}
                             </p>
                         </div>
 
-                        <p className={`${s.scrollCue} ${scrolled ? s.fade : ""}`}>Прокрути, чтобы войти внутрь ↓</p>
+                        <p className={`${s.scrollCue} ${scrolled ? s.fade : ""}`}>Scroll to look inside ↓</p>
                     </div>
                 </section>
 
-                {/* 2. One press frozen by the scroll (from "До первой буквы") */}
+                {/* 2. One press frozen by the scroll (from "Before the first letter") */}
                 <section ref={pressRef} className={s.press}>
                     <div className={s.sticky}>
                         <View className={s.fill}>
@@ -491,20 +486,20 @@ export default function Mechanism() {
                             </Suspense>
                         </View>
                         <div className={s.pressText}>
-                            <p className={s.sectionLabel}>02 — Ход</p>
+                            <p className={s.sectionLabel}>02 — Travel</p>
                             <p className={s.pressTag}>{caption.tag}</p>
                             <p key={stage} className={s.pressCaption}>
                                 {caption.text}
                             </p>
                             <p className={`${s.signal} ${stage >= 2 ? s.signalOn : ""}`}>
                                 <span />
-                                {stage >= 2 ? "Сигнал отправлен" : "Сигнала нет"}
+                                {stage >= 2 ? "Signal sent" : "No signal"}
                             </p>
                         </div>
                         {/* Vertical travel scale: rest at the top, bottom-out at the bottom. */}
                         <div className={s.scale} aria-hidden>
                             <p className={s.scaleReadout}>
-                                <span ref={pressReadoutRef}>0.0</span> мм
+                                <span ref={pressReadoutRef}>0.0</span> mm
                             </p>
                             <div className={s.scaleTrack}>
                                 <div ref={indicatorRef} className={s.scaleIndicator}>
@@ -512,13 +507,13 @@ export default function Mechanism() {
                                 </div>
                             </div>
                             <span className={s.scaleMark} style={{ top: "0%" }}>
-                                Покой · 0
+                                At rest · 0
                             </span>
                             <span className={`${s.scaleMark} ${s.scaleMarkOn}`} style={{ top: `${ACTUATION * 100}%` }}>
-                                Срабатывание · {ACTUATION_MM.toFixed(1)}
+                                Actuation · {ACTUATION_MM.toFixed(1)}
                             </span>
                             <span className={s.scaleMark} style={{ top: "100%" }}>
-                                Полный ход · {TRAVEL_MM.toFixed(1)}
+                                Total travel · {TRAVEL_MM.toFixed(1)}
                             </span>
                         </div>
                     </div>
@@ -533,15 +528,15 @@ export default function Mechanism() {
                                 <Warmup onReady={sceneCallbacks[3]} />
                             </Suspense>
                         </View>
-                        <p className={`${s.sectionLabel} ${s.sceneLabel}`}>03 — Пружина</p>
+                        <p className={`${s.sectionLabel} ${s.sceneLabel}`}>03 — Spring</p>
                         {/* Beside the spring: what it does, its force line and the figures. */}
                         <div className={`${s.springPanel} ${springInfo ? s.on : ""}`}>
-                            <p className={s.springLead}>Стальная пружина возвращает шток после каждого нажатия. Чем глубже ход, тем сильнее она отвечает.</p>
+                            <p className={s.springLead}>The steel spring returns the stem after each press. The further it compresses, the more force it exerts.</p>
                             <figure className={s.chart}>
                                 <figcaption className={s.chartHead}>
-                                    <span>Усилие</span>
+                                    <span>Force</span>
                                     <span>
-                                        Сжатие <span ref={springReadoutRef}>0.0</span> мм
+                                        Compression <span ref={springReadoutRef}>0.0</span> mm
                                     </span>
                                 </figcaption>
                                 <div className={s.chartPlot}>
@@ -563,26 +558,26 @@ export default function Mechanism() {
                                 </div>
                                 <div className={s.chartFoot}>
                                     <span>0</span>
-                                    <span style={{ left: `${ACTUATION * 100}%` }}>срабатывание</span>
-                                    <span>{TRAVEL_MM.toFixed(1)} мм</span>
+                                    <span style={{ left: `${ACTUATION * 100}%` }}>actuation</span>
+                                    <span>{TRAVEL_MM.toFixed(1)} mm</span>
                                 </div>
                             </figure>
                             <dl className={s.springSpecs}>
                                 <div>
-                                    <dt>Высота в корпусе</dt>
-                                    <dd>{state.springMm ? `${state.springMm.toFixed(1)} мм` : "—"}</dd>
+                                    <dt>Installed height</dt>
+                                    <dd>{state.springMm ? `${state.springMm.toFixed(1)} mm` : "—"}</dd>
                                 </div>
                                 <div>
-                                    <dt>Сжатие на ходе</dt>
-                                    <dd>{TRAVEL_MM.toFixed(1)} мм</dd>
+                                    <dt>Compression at full travel</dt>
+                                    <dd>{TRAVEL_MM.toFixed(1)} mm</dd>
                                 </div>
                                 <div>
-                                    <dt>Материал</dt>
-                                    <dd>Сталь</dd>
+                                    <dt>Material</dt>
+                                    <dd>Steel</dd>
                                 </div>
                             </dl>
                         </div>
-                        <p className={`${s.caption} ${captions.spring ? s.on : ""}`}>Отпусти. Она вернёт.</p>
+                        <p className={`${s.caption} ${captions.spring ? s.on : ""}`}>Release. The spring brings it back.</p>
                     </div>
                 </section>
 
@@ -606,7 +601,7 @@ export default function Mechanism() {
                         ))}
                     </div>
                     <div className={`${s.sticky} ${s.catalogStage}`}>
-                        <p className={s.sectionLabel}>04 — Устройство</p>
+                        <p className={s.sectionLabel}>04 — Anatomy</p>
                         <div ref={catalogViewRef} className={s.catalogView}>
                             <View className={s.fill}>
                                 <Suspense fallback={null}>
@@ -652,36 +647,36 @@ export default function Mechanism() {
                                 </Suspense>
                             </View>
                         </div>
-                        <p className={`${s.sectionLabel} ${s.sceneLabel}`}>05 — Корпус</p>
+                        <p className={`${s.sectionLabel} ${s.sceneLabel}`}>05 — Housing</p>
                         {/* What the two halves do, with figures measured from the model. */}
                         <div className={`${s.housingPanel} ${housingInfo ? s.on : ""}`}>
-                            <p className={s.housingLead}>Крышка и основание сходятся на защёлках и держат всё внутри: шток, пружину и контакты.</p>
+                            <p className={s.housingLead}>The upper housing and base clip together to hold the stem, spring, and contacts in place.</p>
                             <dl className={s.housingSpecs}>
                                 <div>
-                                    <dt>Габарит</dt>
-                                    <dd>{state.housingMm.w ? `${state.housingMm.w.toFixed(1)} × ${state.housingMm.d.toFixed(1)} мм` : "—"}</dd>
+                                    <dt>Footprint</dt>
+                                    <dd>{state.housingMm.w ? `${state.housingMm.w.toFixed(1)} × ${state.housingMm.d.toFixed(1)} mm` : "—"}</dd>
                                 </div>
                                 <div>
-                                    <dt>Высота</dt>
-                                    <dd>{state.housingMm.h ? `${state.housingMm.h.toFixed(1)} мм` : "—"}</dd>
+                                    <dt>Height</dt>
+                                    <dd>{state.housingMm.h ? `${state.housingMm.h.toFixed(1)} mm` : "—"}</dd>
                                 </div>
                                 <div>
-                                    <dt>Материал</dt>
-                                    <dd>Нейлон · ПК</dd>
+                                    <dt>Material</dt>
+                                    <dd>Nylon · PC</dd>
                                 </div>
                             </dl>
                         </div>
-                        <p className={`${s.caption} ${captions.housing ? s.on : ""}`}>Всё на своём месте.</p>
+                        <p className={`${s.caption} ${captions.housing ? s.on : ""}`}>Everything in its place.</p>
                     </div>
                 </section>
 
                 {/* Tags on the housing halves: a fixed layer positioned from the 3D projection. */}
                 <div className={s.partTags} aria-hidden>
                     <span ref={coverTagRef} className={s.partTag}>
-                        Крышка
+                        Upper housing
                     </span>
                     <span ref={baseTagRef} className={s.partTag}>
-                        Основание
+                        Base
                     </span>
                 </div>
 
@@ -695,21 +690,21 @@ export default function Mechanism() {
                             </Suspense>
                         </View>
                         <div className={s.adText} data-stage={adStage}>
-                            <p className={s.sectionLabel}>06 — Целиком</p>
+                            <p className={s.sectionLabel}>06 — Assembled</p>
                             <p className={s.adTitle}>N°01</p>
-                            <p className={s.adLine}>Вся механика одного нажатия.</p>
+                            <p className={s.adLine}>All the mechanics behind a single press.</p>
                             <dl className={s.adSpecs}>
                                 <div>
-                                    <dt>Ход</dt>
-                                    <dd>{TRAVEL_MM.toFixed(1)} мм</dd>
+                                    <dt>Travel</dt>
+                                    <dd>{TRAVEL_MM.toFixed(1)} mm</dd>
                                 </div>
                                 <div>
-                                    <dt>Срабатывание</dt>
-                                    <dd>{ACTUATION_MM.toFixed(1)} мм</dd>
+                                    <dt>Actuation</dt>
+                                    <dd>{ACTUATION_MM.toFixed(1)} mm</dd>
                                 </div>
                                 <div>
-                                    <dt>Контакты</dt>
-                                    <dd>Позолота</dd>
+                                    <dt>Contacts</dt>
+                                    <dd>Gold-plated</dd>
                                 </div>
                             </dl>
                             <div className={`${s.adPress} ${adActive ? s.adPressOn : ""}`}>
@@ -724,18 +719,18 @@ export default function Mechanism() {
                                     onPointerUp={() => hold(false)}
                                     onPointerCancel={() => hold(false)}
                                     onContextMenu={(e) => e.preventDefault()}
-                                    aria-label="Пробел: нажать ещё раз"
+                                    aria-label="Space bar: press the switch again"
                                 >
                                     SPACE
                                 </button>
                                 <p className={`${s.adStatus} ${closed ? s.statusOn : ""}`}>
                                     <span />
-                                    {closed ? "Контакт замкнут" : "Нажми ещё раз"}
+                                    {closed ? "Contacts closed" : "Press again"}
                                 </p>
                             </div>
                         </div>
                         <p className={`${s.adCue} ${adStage >= 4 ? s.on : ""}`} aria-hidden>
-                            Прокрути — вид 360°
+                            Scroll for a 360° view
                         </p>
                     </div>
                 </section>

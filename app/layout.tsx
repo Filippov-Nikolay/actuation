@@ -4,7 +4,7 @@ import "./globals.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
-  subsets: ["latin", "cyrillic"],
+  subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
@@ -16,12 +16,12 @@ export const metadata: Metadata = {
     ],
     shortcut: "/favicon.ico?v=2",
   },
-  description: "Интерактивная 3D-модель механического переключателя клавиатуры",
+  description: "An interactive 3D model of a mechanical keyboard switch",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ru" className={geistSans.variable}>
+    <html lang="en" className={geistSans.variable}>
       <body>{children}</body>
     </html>
   );
