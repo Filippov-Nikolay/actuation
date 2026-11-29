@@ -135,6 +135,12 @@ export default function Mechanism() {
             act.adActive = !!ad && ad.top <= vh * 0.15 && ad.bottom >= vh * 0.85;
             const cat = catalogRef.current?.getBoundingClientRect();
             overlay.catalog = !!cat && cat.bottom > 0 && cat.top < vh;
+            // The catalog walks through the parts on its own as it scrolls: one part per
+            // quarter of the pinned stretch, the first one already as the section arrives.
+            if (overlay.catalog) {
+                const step = Math.min(CATALOG.length - 1, Math.floor(sectionProgress(catalogRef.current, vh) * CATALOG.length));
+                setPicked(CATALOG[step].key);
+            } else setPicked(null);
             overlay.callout = act.hero < EXPAND_END * 0.4;
 
             // Scenes borrowed from the other variants.
@@ -258,7 +264,15 @@ export default function Mechanism() {
         };
     }, [hold]);
 
-    const pick = setPicked;
+    // A click jumps the scroll to that part's stretch instead of overriding the scroll.
+    const pick = (key: CatalogKey) => {
+        const el = catalogRef.current;
+        if (!el) return;
+        const i = CATALOG.findIndex((row) => row.key === key);
+        const range = Math.max(1, el.offsetHeight - window.innerHeight);
+        const top = el.getBoundingClientRect().top + window.scrollY;
+        window.scrollTo({ top: top + ((i + 0.5) / CATALOG.length) * range, behavior: "smooth" });
+    };
 
     const toggleSound = () => {
         setSoundEnabled(!sound);
@@ -436,9 +450,8 @@ export default function Mechanism() {
                     </div>
                 </section>
 
-                {/* 3. Engineering catalog */}
+                {/* 4. Engineering catalog: pinned, it steps through the parts on scroll */}
                 <section ref={catalogRef} className={`${s.catalog} ${s.onPaper}`}>
-                    <p className={s.sectionLabel}>04 — Устройство</p>
                     {/* Numbered callouts riding on the parts, like a technical drawing. */}
                     <div className={s.markers} aria-hidden>
                         {CATALOG.map((row, i) => (
@@ -450,38 +463,46 @@ export default function Mechanism() {
                                     markerRefs.current[row.key] = el;
                                 }}
                                 className={`${s.marker} ${picked === row.key ? s.markerOn : ""}`}
-                                onPointerEnter={(e) => e.pointerType === "mouse" && pick(row.key)}
-                                onClick={() => pick(picked === row.key ? null : row.key)}
+                                onClick={() => pick(row.key)}
                             >
                                 0{i + 1}
                             </button>
                         ))}
                     </div>
-                    <div ref={catalogViewRef} className={s.catalogView}>
-                        <View className={s.fill}>
-                            <Suspense fallback={null}>
-                                <CatalogShot />
-                                <Warmup />
-                            </Suspense>
-                        </View>
+                    <div className={`${s.sticky} ${s.catalogStage}`}>
+                        <p className={s.sectionLabel}>04 — Устройство</p>
+                        <div ref={catalogViewRef} className={s.catalogView}>
+                            <View className={s.fill}>
+                                <Suspense fallback={null}>
+                                    <CatalogShot />
+                                    <Warmup />
+                                </Suspense>
+                            </View>
+                        </div>
+                        <div className={s.rowsWrap}>
+                            <ul className={s.rows}>
+                                {CATALOG.map((row, i) => (
+                                    <li key={row.key}>
+                                        <button
+                                            type="button"
+                                            className={`${s.row} ${picked === row.key ? s.rowOn : ""}`}
+                                            onClick={() => pick(row.key)}
+                                            aria-current={picked === row.key}
+                                        >
+                                            <span className={s.rowIndex}>0{i + 1}</span>
+                                            {row.title}
+                                        </button>
+                                        <p className={`${s.rowText} ${picked === row.key ? s.rowTextOn : ""}`}>{row.text}</p>
+                                    </li>
+                                ))}
+                            </ul>
+                            {/* Which part of four is on. */}
+                            <p className={s.catalogCount}>
+                                <span>{String(Math.max(0, CATALOG.findIndex((row) => row.key === picked)) + 1).padStart(2, "0")}</span> /{" "}
+                                {String(CATALOG.length).padStart(2, "0")}
+                            </p>
+                        </div>
                     </div>
-                    <ul className={s.rows} onPointerLeave={() => pick(null)}>
-                        {CATALOG.map((row, i) => (
-                            <li key={row.key}>
-                                <button
-                                    type="button"
-                                    className={`${s.row} ${picked === row.key ? s.rowOn : ""}`}
-                                    onPointerEnter={(e) => e.pointerType === "mouse" && pick(row.key)}
-                                    onClick={() => pick(picked === row.key ? null : row.key)}
-                                    aria-expanded={picked === row.key}
-                                >
-                                    <span className={s.rowIndex}>0{i + 1}</span>
-                                    {row.title}
-                                </button>
-                                <p className={`${s.rowText} ${picked === row.key ? s.rowTextOn : ""}`}>{row.text}</p>
-                            </li>
-                        ))}
-                    </ul>
                 </section>
 
                 {/* 5. Housing from straight above (from VIOLET / 01) */}

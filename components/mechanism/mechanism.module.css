@@ -324,15 +324,19 @@
 
 /* ---- Catalog: an inverted, paper-white plate ----------------------------------------- */
 
+/* Pinned for one screen per part; the scroll steps through them. */
 .catalog {
     position: relative;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    min-height: 100svh;
+    height: 440svh;
     color: var(--ink);
 }
 
-.catalog > .sectionLabel {
+.catalogStage {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+}
+
+.catalogStage > .sectionLabel {
     position: absolute;
     top: 9svh;
     left: var(--gutter);
@@ -345,13 +349,26 @@
     height: 100svh;
 }
 
-.rows {
+.rowsWrap {
     display: flex;
     flex-direction: column;
     justify-content: center;
-    min-height: 100svh;
-    list-style: none;
     padding: 0 var(--gutter) 0 3vw;
+}
+
+.catalogCount {
+    margin-top: 28px;
+    color: var(--dim);
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.2em;
+}
+
+.catalogCount span {
+    color: var(--ink);
+}
+
+.rows {
+    list-style: none;
 }
 
 .rows li {
@@ -842,17 +859,31 @@
         display: none;
     }
 
-    .catalog {
+    .catalogStage {
         grid-template-columns: 1fr;
+        grid-template-rows: 50svh 1fr;
     }
 
     .catalogView {
-        height: 60svh;
+        height: 50svh;
     }
 
-    .rows {
-        min-height: auto;
-        padding: 6svh var(--gutter) 10svh;
+    .rowsWrap {
+        justify-content: flex-start;
+        padding: 0 var(--gutter);
+    }
+
+    .row {
+        padding: 13px 0;
+        font-size: 26px;
+    }
+
+    .rowTextOn {
+        padding-bottom: 14px;
+    }
+
+    .catalogCount {
+        margin-top: 16px;
     }
 
     .adText {
