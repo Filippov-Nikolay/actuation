@@ -4,10 +4,10 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, MeshReflectorMaterial, PerspectiveCamera, useEnvironment } from "@react-three/drei";
 import * as THREE from "three";
-import { ACTUATION, HDRI_URL, TRAVEL, ease, type PartName } from "../switch/model";
+import { ACTUATION, HDRI_URL, TRAVEL, UNITS_PER_MM, ease, type PartName } from "../switch/model";
 import { showOnly, useSwitchInstance as useAnySwitch, type SwitchInstance } from "../switch/instance";
 import { splitContactLeaves } from "../switch/contactLeaves";
-import { EXPAND_END, act, emitAct, travelFromScroll, type CatalogKey } from "./store";
+import { EXPAND_END, act, emitAct, springPhase, travelFromScroll, type CatalogKey } from "./store";
 
 const damp = THREE.MathUtils.damp;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -584,12 +584,17 @@ export function PressShot() {
 
 /** The stem drops in from above, then presses the spring through its full travel. */
 function poseSpring(inst: SwitchInstance, q: number) {
-    const enter = ease(clamp01((q - 0.3) / 0.3));
-    const press = ease(clamp01((q - 0.62) / 0.3));
+    const { enter, press } = springPhase(q);
     const { Stem, spring } = inst.parts;
     Stem.obj.position.copy(Stem.rest);
     Stem.obj.position.y += 2.8 * (1 - enter) - press * TRAVEL;
     spring.obj.scale.setY(1 - (press * TRAVEL) / inst.springLength);
+}
+
+/** Hands the assembled spring height to the page, for its spec line. */
+function publishSpringHeight(inst: SwitchInstance) {
+    act.springMm = inst.springLength / UNITS_PER_MM;
+    emitAct();
 }
 
 export function SpringShot() {
@@ -598,12 +603,13 @@ export function SpringShot() {
     const look = useMemo(() => new THREE.Vector3(), []);
 
     useEffect(() => showOnly(inst, ["spring", "Stem"]), [inst]);
+    useEffect(() => publishSpringHeight(inst), [inst]);
 
     useFrame(() => {
         const camera = cameraRef.current;
         if (!camera) return;
         const q = act.scenes.spring;
-        const pull = ease(clamp01(q / 0.5));
+        const { pull } = springPhase(q);
         poseSpring(inst, q);
 
         look.set(0, lerp(-0.25, 0.15, pull), 0);

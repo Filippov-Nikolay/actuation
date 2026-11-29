@@ -33,6 +33,8 @@ export const act = {
         contacts: { x: 0, y: 0, ok: false },
     } as Record<CatalogKey, { x: number; y: number; ok: boolean }>,
     portrait: false,
+    /** Spring height as assembled, in millimetres; measured from the model by SpringShot. */
+    springMm: 0,
 };
 
 type Listener = () => void;
@@ -72,3 +74,17 @@ export const EXPAND_END = 0.32;
  * bottom-out so it can be read before the scene moves on.
  */
 export const travelFromScroll = (p: number) => Math.min(1, Math.max(0, (p - 0.24) / 0.64));
+
+const smooth = (t: number) => t * t * (3 - 2 * t);
+const unit = (v: number) => Math.min(1, Math.max(0, v));
+
+/**
+ * Timing of the spring scene for scroll progress `q`: the camera pulls out, the stem
+ * drops in, then presses the spring through full travel. Shared by the 3D shot and the
+ * HTML chart beside it, so both show the same moment.
+ */
+export const springPhase = (q: number) => ({
+    pull: smooth(unit(q / 0.5)),
+    enter: smooth(unit((q - 0.3) / 0.3)),
+    press: smooth(unit((q - 0.62) / 0.3)),
+});

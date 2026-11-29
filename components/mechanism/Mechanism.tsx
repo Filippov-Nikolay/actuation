@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { playPress, playRelease, setSoundEnabled } from "../switch/sound";
 import { ACTUATION, TRAVEL, UNITS_PER_MM } from "../switch/model";
 import { AdShot, CatalogShot, Driver, HousingShot, MacroShot, MainShot, PressShot, SpringShot, Warmup } from "./Shots";
-import { EXPAND_END, act, actFrame, actVersion, setPicked, subscribeAct, travelFromScroll, type CatalogKey } from "./store";
+import { EXPAND_END, act, actFrame, actVersion, setPicked, subscribeAct, springPhase, travelFromScroll, type CatalogKey } from "./store";
 import s from "./mechanism.module.css";
 
 const useAct = () => {
@@ -46,6 +46,16 @@ const PRESS_STAGES = [
     { tag: "Ход после срабатывания", text: "Клавиша ещё движется. Сигнал уже ушёл." },
     { tag: "Полный ход", text: "Срабатывание и дно — два разных момента." },
 ];
+/**
+ * Spring chart geometry (SVG units): force grows linearly with travel and does not start
+ * at zero, as the spring is already slightly compressed in the housing.
+ */
+const CHART = { x0: 8, x1: 192, yRest: 78, yFull: 18, base: 100 };
+const springPoint = (t: number): [number, number] => [
+    CHART.x0 + (CHART.x1 - CHART.x0) * t,
+    CHART.yRest + (CHART.yFull - CHART.yRest) * t,
+];
+
 const pressStage = (t: number) => (t <= 0 ? 0 : t < ACTUATION ? 1 : t < 0.64 ? 2 : t < 1 ? 3 : 4);
 
 /** Scroll progress through a pinned section, 0..1. */
@@ -98,6 +108,10 @@ export default function Mechanism() {
     const indicatorRef = useRef<HTMLDivElement>(null);
     const pressReadoutRef = useRef<HTMLSpanElement>(null);
     const [stage, setStage] = useState(0);
+    const springDotRef = useRef<HTMLSpanElement>(null);
+    const springLineRef = useRef<SVGLineElement>(null);
+    const springReadoutRef = useRef<HTMLSpanElement>(null);
+    const [springInfo, setSpringInfo] = useState(false);
     const [captions, setCaptions] = useState({ spring: false, housing: false });
     const [expanded, setExpanded] = useState(false);
     const [scrolled, setScrolled] = useState(false);
@@ -152,6 +166,18 @@ export default function Mechanism() {
             if (indicatorRef.current) indicatorRef.current.style.transform = `translateY(${travel * 100}%)`;
             if (pressReadoutRef.current) pressReadoutRef.current.textContent = (travel * TRAVEL_MM).toFixed(1);
             setStage(pressStage(travel));
+            // The spring chart: the dot rides the force line as the stem compresses it.
+            const press = springPhase(sc.spring).press;
+            const [x, y] = springPoint(press);
+            // The SVG stretches to the column width, so the dot is HTML to stay round.
+            if (springDotRef.current) {
+                springDotRef.current.style.left = `${(x / 200) * 100}%`;
+                springDotRef.current.style.top = `${y}%`;
+            }
+            springLineRef.current?.setAttribute("x2", String(x));
+            springLineRef.current?.setAttribute("y2", String(y));
+            if (springReadoutRef.current) springReadoutRef.current.textContent = (press * TRAVEL_MM).toFixed(1);
+            setSpringInfo(sc.spring > 0.3);
             const springOn = sc.spring > 0.55;
             const housingOn = sc.housing > 0.35;
             setCaptions((c) => (c.spring === springOn && c.housing === housingOn ? c : { spring: springOn, housing: housingOn }));
@@ -446,6 +472,54 @@ export default function Mechanism() {
                             </Suspense>
                         </View>
                         <p className={`${s.sectionLabel} ${s.sceneLabel}`}>03 — Пружина</p>
+                        {/* Beside the spring: what it does, its force line and the figures. */}
+                        <div className={`${s.springPanel} ${springInfo ? s.on : ""}`}>
+                            <p className={s.springLead}>Стальная пружина возвращает шток после каждого нажатия. Чем глубже ход, тем сильнее она отвечает.</p>
+                            <figure className={s.chart}>
+                                <figcaption className={s.chartHead}>
+                                    <span>Усилие</span>
+                                    <span>
+                                        Сжатие <span ref={springReadoutRef}>0.0</span> мм
+                                    </span>
+                                </figcaption>
+                                <div className={s.chartPlot}>
+                                <svg viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden>
+                                    <line className={s.chartAxis} x1={CHART.x0} y1={CHART.base} x2={CHART.x1} y2={CHART.base} />
+                                    <line className={s.chartAxis} x1={CHART.x0} y1={CHART.base} x2={CHART.x0} y2={4} />
+                                    {/* Actuation point, half way. */}
+                                    <line
+                                        className={s.chartMark}
+                                        x1={springPoint(ACTUATION)[0]}
+                                        y1={CHART.base}
+                                        x2={springPoint(ACTUATION)[0]}
+                                        y2={4}
+                                    />
+                                    <line className={s.chartTrack} x1={CHART.x0} y1={CHART.yRest} x2={CHART.x1} y2={CHART.yFull} />
+                                    <line ref={springLineRef} className={s.chartFill} x1={CHART.x0} y1={CHART.yRest} x2={CHART.x0} y2={CHART.yRest} />
+                                </svg>
+                                <span ref={springDotRef} className={s.chartDot} style={{ left: `${(CHART.x0 / 200) * 100}%`, top: `${CHART.yRest}%` }} />
+                                </div>
+                                <div className={s.chartFoot}>
+                                    <span>0</span>
+                                    <span style={{ left: `${ACTUATION * 100}%` }}>срабатывание</span>
+                                    <span>{TRAVEL_MM.toFixed(1)} мм</span>
+                                </div>
+                            </figure>
+                            <dl className={s.springSpecs}>
+                                <div>
+                                    <dt>Высота в корпусе</dt>
+                                    <dd>{state.springMm ? `${state.springMm.toFixed(1)} мм` : "—"}</dd>
+                                </div>
+                                <div>
+                                    <dt>Сжатие на ходе</dt>
+                                    <dd>{TRAVEL_MM.toFixed(1)} мм</dd>
+                                </div>
+                                <div>
+                                    <dt>Материал</dt>
+                                    <dd>Сталь</dd>
+                                </div>
+                            </dl>
+                        </div>
                         <p className={`${s.caption} ${captions.spring ? s.on : ""}`}>Отпусти. Она вернёт.</p>
                     </div>
                 </section>
