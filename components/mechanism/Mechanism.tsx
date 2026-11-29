@@ -20,6 +20,10 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const dpr: [number, number] = [1, 1.5];
 const ease = (t: number) => t * t * (3 - 2 * t);
 
+/** Hero scroll range over which the headline fades; Space works until it is gone. */
+const HERO_TEXT_START = 0.07;
+const HERO_TEXT_END = 0.2;
+
 /** Which DOM overlays need per-frame updates; written by the scroll handler. */
 const overlay = { callout: true, catalog: false };
 
@@ -97,6 +101,7 @@ export default function Mechanism() {
     const [captions, setCaptions] = useState({ spring: false, housing: false });
     const [expanded, setExpanded] = useState(false);
     const [scrolled, setScrolled] = useState(false);
+    const heroTextRef = useRef<HTMLDivElement>(null);
     const [adActive, setAdActive] = useState(false);
     const [sound, setSound] = useState(false);
     const [presses, setPresses] = useState(0);
@@ -104,7 +109,7 @@ export default function Mechanism() {
     const hold = useCallback((on: boolean) => {
         if (act.holding === on) return;
         // The press belongs to the first screen and to the final plate.
-        if (on && act.hero > 0.05 && !act.adActive) return;
+        if (on && act.hero > HERO_TEXT_END && !act.adActive) return;
         act.holding = on;
         keyRef.current?.toggleAttribute("data-down", on);
         adKeyRef.current?.toggleAttribute("data-down", on);
@@ -144,7 +149,7 @@ export default function Mechanism() {
             const springOn = sc.spring > 0.55;
             const housingOn = sc.housing > 0.35;
             setCaptions((c) => (c.spring === springOn && c.housing === housingOn ? c : { spring: springOn, housing: housingOn }));
-            if (act.hero > 0.05 && !act.adActive && act.holding) hold(false);
+            if (act.hero > HERO_TEXT_END && !act.adActive && act.holding) hold(false);
 
             // Interpolate the window's box from its corner slot to the full viewport.
             const grow = ease(clamp01(act.hero / EXPAND_END));
@@ -165,6 +170,17 @@ export default function Mechanism() {
             }
             setExpanded(act.hero >= EXPAND_END * 0.98);
             setScrolled(act.hero > 0.02);
+            // The headline gives way as the growing macro window reaches it, not on the
+            // first pixel of scroll.
+            const text = heroTextRef.current;
+            if (text) {
+                const fade = 1 - ease(clamp01((act.hero - HERO_TEXT_START) / (HERO_TEXT_END - HERO_TEXT_START)));
+                text.style.opacity = String(fade);
+                // Portrait pins the text to the top (no -50% centering), so lift from there.
+                const lift = (1 - fade) * 24;
+                text.style.transform = act.portrait ? `translateY(${-lift}px)` : `translateY(calc(-50% - ${lift}px))`;
+                text.style.pointerEvents = fade > 0.5 ? "" : "none";
+            }
             setAdActive(act.adActive);
             actFrame.request();
         };
@@ -224,7 +240,7 @@ export default function Mechanism() {
 
     useEffect(() => {
         const down = (e: KeyboardEvent) => {
-            if (e.code !== "Space" || (act.hero > 0.05 && !act.adActive)) return;
+            if (e.code !== "Space" || (act.hero > HERO_TEXT_END && !act.adActive)) return;
             e.preventDefault();
             if (!e.repeat) hold(true);
         };
@@ -291,7 +307,7 @@ export default function Mechanism() {
                             </Suspense>
                         </View>
 
-                        <div className={`${s.heroText} ${scrolled ? s.fade : ""}`}>
+                        <div ref={heroTextRef} className={s.heroText}>
                             <p className={s.eyebrow}>01 — Нажатие</p>
                             <h1 className={s.title}>
                                 Точка
