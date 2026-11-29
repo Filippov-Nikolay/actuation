@@ -67,7 +67,8 @@ export function setPicked(key: CatalogKey | null) {
 export const EXPAND_END = 0.32;
 
 /**
- * Stem travel in the scroll-driven press scene, as a fraction of full travel. The first
- * and last tenth are dead zones so rest and bottom-out can be read before it moves on.
+ * Stem travel in the scroll-driven press scene, as a fraction of full travel. The stem
+ * waits while the housings turn see-through (see PressShot), and the last stretch holds
+ * bottom-out so it can be read before the scene moves on.
  */
-export const travelFromScroll = (p: number) => Math.min(1, Math.max(0, (p - 0.1) / 0.75));
+export const travelFromScroll = (p: number) => Math.min(1, Math.max(0, (p - 0.24) / 0.64));

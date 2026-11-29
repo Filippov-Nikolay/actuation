@@ -536,11 +536,15 @@ function posePress(rig: Rig, q: number) {
     // The leaf snaps shut the moment the stem passes the actuation point.
     const closure = clamp01((travel - ACTUATION) / 0.04);
     pose(rig, travel, closure, () => 0);
-    const xray = ease(clamp01(q / 0.12));
+    // A long, gentle fade: the inside should surface gradually, before the stem moves.
+    const xray = ease(clamp01((q - 0.02) / 0.2));
     for (const [name, min] of Object.entries(XRAY) as [PartName, number][]) {
         const mat = rig.inst.parts[name].material;
         mat.opacity = lerp(1, min, xray);
-        mat.depthWrite = xray < 0.02;
+        // Depth writes stay on: only the outer shell shows, and the parts inside (drawn
+        // first, in the opaque pass) surface through it. Without them the shell's inner
+        // walls would draw over its outer ones and blotch the cover the moment it fades.
+        mat.depthWrite = true;
     }
     // The gold answers the actuation with a short glow.
     rig.inst.parts["Gold cross point"].material.emissiveIntensity = 0.35 * closure;
