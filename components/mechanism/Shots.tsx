@@ -245,7 +245,7 @@ export function MainShot() {
     const target = useMemo(() => new THREE.Vector3(), []);
     const probe = useMemo(() => new THREE.Vector3(), []);
 
-    useFrame((state) => {
+    useFrame(() => {
         const camera = cameraRef.current;
         if (!camera) return;
         pose(rig, act.travel, act.closure, () => 0);
@@ -257,10 +257,12 @@ export function MainShot() {
 
         // Project the contact pads to the page for the callout line.
         gapWorld(rig, probe).project(camera);
-        const { width, height, left, top } = state.size as typeof state.size & { left: number; top: number };
-        act.anchor.x = (left ?? 0) + ((probe.x + 1) / 2) * width;
-        act.anchor.y = (top ?? 0) + ((1 - probe.y) / 2) * height;
-        act.anchor.ok = probe.z < 1;
+        // Within the view, 0..1 from its top-left: the page maps it onto the view's live
+        // rectangle. The size a View reports lags behind the scroll, so coming back up
+        // the hero, pixel coordinates from it would point far off screen.
+        act.anchor.x = (probe.x + 1) / 2;
+        act.anchor.y = (1 - probe.y) / 2;
+        act.anchor.ok = probe.z < 1 && Math.abs(probe.x) < 1 && Math.abs(probe.y) < 1;
     });
 
     return (

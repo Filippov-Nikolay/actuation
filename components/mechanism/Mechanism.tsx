@@ -103,6 +103,7 @@ export default function Mechanism() {
     const rootRef = useRef<HTMLDivElement>(null);
     const heroRef = useRef<HTMLElement>(null);
     const macroRef = useRef<HTMLDivElement>(null);
+    const mainViewRef = useRef<HTMLDivElement>(null);
     const lineRef = useRef<SVGLineElement>(null);
     const keyRef = useRef<HTMLButtonElement>(null);
     const adKeyRef = useRef<HTMLButtonElement>(null);
@@ -271,8 +272,11 @@ export default function Mechanism() {
                 const box = m.getBoundingClientRect();
                 line.setAttribute("x1", String(box.left));
                 line.setAttribute("y1", String(box.top));
-                line.setAttribute("x2", String(act.anchor.x));
-                line.setAttribute("y2", String(act.anchor.y));
+                const view = mainViewRef.current?.getBoundingClientRect();
+                if (view) {
+                    line.setAttribute("x2", String(view.left + act.anchor.x * view.width));
+                    line.setAttribute("y2", String(view.top + act.anchor.y * view.height));
+                }
                 line.style.opacity = act.anchor.ok ? String(1 - clamp01(act.hero / (EXPAND_END * 0.4))) : "0";
             } else if (line && line.style.opacity !== "0") line.style.opacity = "0";
             // Live travel readout under the SPACE key.
@@ -385,6 +389,7 @@ export default function Mechanism() {
                 {/* 1. One press, from outside and inside at once */}
                 <section ref={heroRef} className={s.hero}>
                     <div className={s.sticky}>
+                        <div ref={mainViewRef} className={s.fill} aria-hidden />
                         <View className={s.fill} visible={!expanded} index={1}>
                             <Suspense fallback={null}>
                                 <MainShot />

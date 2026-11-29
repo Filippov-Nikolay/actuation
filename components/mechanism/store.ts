@@ -24,7 +24,7 @@ export const act = {
     ad: 0,
     /** The final plate fills the screen, so Space presses the switch there too. */
     adActive: false,
-    /** Contact pad position in the main shot, in viewport pixels, for the callout line. */
+    /** Contact pad position in the main shot, 0..1 within its view, for the callout line. */
     anchor: { x: 0, y: 0, ok: false },
     picked: null as CatalogKey | null,
     /** Catalog part centers projected into the catalog view, 0..1 from its top-left corner. */
