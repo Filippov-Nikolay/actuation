@@ -693,10 +693,19 @@
         width: calc(100% - 2 * var(--gutter));
     }
 
+    /* Pinned to the screen bottom, so it is shown only while the final plate fills it. */
     .adPress {
         position: fixed;
         left: var(--gutter);
         bottom: 6svh;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 300ms;
+    }
+
+    .adPressOn {
+        opacity: 1;
+        pointer-events: auto;
     }
 
     .adCue {

@@ -81,6 +81,7 @@ export default function Actuation() {
     const markerRefs = useRef<Partial<Record<CatalogKey, HTMLButtonElement | null>>>({});
     const [expanded, setExpanded] = useState(false);
     const [scrolled, setScrolled] = useState(false);
+    const [adActive, setAdActive] = useState(false);
     const [sound, setSound] = useState(false);
     const [presses, setPresses] = useState(0);
 
@@ -135,6 +136,7 @@ export default function Actuation() {
             }
             setExpanded(act.hero >= EXPAND_END * 0.98);
             setScrolled(act.hero > 0.02);
+            setAdActive(act.adActive);
             actFrame.request();
         };
         const schedule = () => {
@@ -426,7 +428,7 @@ export default function Actuation() {
                                     <dd>Позолота</dd>
                                 </div>
                             </dl>
-                            <div className={s.adPress}>
+                            <div className={`${s.adPress} ${adActive ? s.adPressOn : ""}`}>
                                 <button
                                     ref={adKeyRef}
                                     type="button"
