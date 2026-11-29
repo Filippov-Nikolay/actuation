@@ -333,12 +333,12 @@
 /* ---- Catalog: an inverted, paper-white plate ----------------------------------------- */
 
 /*
- * Pinned while the scroll steps through the parts: one screen to settle in, then about
- * one and a half screens per part, so a single flick of the wheel cannot skip one.
+ * Five screens total: one viewport for the pinned scene, plus one screen of scroll
+ * per catalog part.
  */
 .catalog {
     position: relative;
-    height: calc(100svh + 4 * 150svh);
+    height: calc(100svh + 4 * 100svh);
     color: var(--ink);
 }
 
