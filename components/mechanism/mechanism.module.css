@@ -723,8 +723,9 @@
 
 /* ---- Press scene (from "До первой буквы") -------------------------------------------- */
 
+/* Long enough for the x-ray, the beat at the actuation point and the bottom-out. */
 .press {
-    height: 360svh;
+    height: 440svh;
 }
 
 .pressText {

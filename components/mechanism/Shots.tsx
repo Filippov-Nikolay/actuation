@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Environment, Lightformer, MeshReflectorMaterial, PerspectiveCamera, useEnvironment } from "@react-three/drei";
+import { Environment, Lightformer, Line, MeshReflectorMaterial, PerspectiveCamera, useEnvironment } from "@react-three/drei";
 import * as THREE from "three";
 import { ACTUATION, HDRI_URL, TRAVEL, UNITS_PER_MM, ease, type PartName } from "../switch/model";
 import { showOnly, useSwitchInstance as useAnySwitch, type SwitchInstance } from "../switch/instance";
@@ -565,8 +565,9 @@ function prepareXray(rig: Rig) {
 /** Stem travel, leaf closure, x-ray and the gold glow for scroll progress `q`. */
 function posePress(rig: Rig, q: number) {
     const travel = travelFromScroll(q);
-    // The leaf snaps shut the moment the stem passes the actuation point.
-    const closure = clamp01((travel - ACTUATION) / 0.04);
+    // The leaf meets the fixed one exactly at the actuation point (it starts to swing a
+    // hair before), so the held beat at actuation shows the contact closed.
+    const closure = clamp01((travel - ACTUATION) / 0.04 + 1);
     pose(rig, travel, closure, () => 0);
     // A long, gentle fade: the inside should surface gradually, before the stem moves.
     const xray = ease(clamp01((q - 0.02) / 0.2));
@@ -582,18 +583,142 @@ function posePress(rig: Rig, q: number) {
     rig.inst.parts["Gold cross point"].material.emissiveIntensity = 0.35 * closure;
 }
 
+/**
+ * The two PCB pins of the contact group, in world space: the bottom of each pin, at the
+ * pin's own x/z. Both pins may belong to the same leaf, so they are found as the two
+ * clusters of the lowest vertices across both leaves, split along `across`.
+ */
+function contactPins(meshes: THREE.Mesh[], across: THREE.Vector3) {
+    const pts: THREE.Vector3[] = [];
+    for (const mesh of meshes) {
+        const pos = mesh.geometry.getAttribute("position");
+        for (let i = 0; i < pos.count; i++) pts.push(mesh.localToWorld(new THREE.Vector3().fromBufferAttribute(pos, i)));
+    }
+    const minY = Math.min(...pts.map((p) => p.y));
+    // The pins are the only geometry this close to the bottom.
+    const low = pts.filter((p) => p.y < minY + 0.12).sort((a, b) => a.dot(across) - b.dot(across));
+    let cut = 1;
+    for (let i = 1; i < low.length; i++) if (low[i].dot(across) - low[i - 1].dot(across) > low[cut].dot(across) - low[cut - 1].dot(across)) cut = i;
+    return [low.slice(0, cut), low.slice(cut)].map((cluster) => {
+        const c = cluster.reduce((sum, p) => sum.add(p), new THREE.Vector3()).divideScalar(cluster.length);
+        return c.setY(Math.min(...cluster.map((p) => p.y)));
+    });
+}
+
+/** Camera azimuth of the press scene around its middle, for laying traces across the screen. */
+const PRESS_AZ = 33;
+
+/**
+ * Two PCB traces leaving the contact pins, drawn on the board plane under the switch: a
+ * short run toward the viewer, a 45 degree chamfer, then a straight run out to the side,
+ * one to the left of the screen and one to the right.
+ */
+function contactTraces(rig: Rig): [THREE.Vector3[], THREE.Vector3[]] {
+    rig.inst.scene.updateMatrixWorld(true);
+    const leaves = [rig.inst.parts["Gold cross point"].mesh, rig.leafPivot.children[0] as THREE.Mesh];
+    const az = deg(PRESS_AZ);
+    // Board directions as seen from the camera: toward it, and to its right.
+    const toward = new THREE.Vector3(Math.sin(az), 0, Math.cos(az));
+    const right = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az));
+    const pins = contactPins(leaves, right);
+    // The board sits a little above the pin tips, so the pins pierce it as on a real PCB.
+    const y = Math.max(...pins.map((p) => p.y)) + 0.14;
+    return pins.map((pin, i) => {
+        const side = right.clone().multiplyScalar(i === 0 ? -1 : 1);
+        const a = new THREE.Vector3(pin.x, y, pin.z);
+        const b = a.clone().addScaledVector(toward, 0.3);
+        const c = b.clone().addScaledVector(toward, 0.3).addScaledVector(side, 0.3);
+        // The right run stops short of the travel scale at the screen's right edge.
+        const d = c.clone().addScaledVector(side, i === 0 ? 1.25 : 0.6);
+        // Current comes in along the left trace and leaves along the right one.
+        return i === 0 ? [d, c, b, a] : [a, b, c, d];
+    }) as [THREE.Vector3[], THREE.Vector3[]];
+}
+
+/** Point at distance `s` along a polyline. */
+function along(points: THREE.Vector3[], s: number, out: THREE.Vector3) {
+    for (let i = 1; i < points.length; i++) {
+        const len = points[i].distanceTo(points[i - 1]);
+        if (s <= len || i === points.length - 1) return out.lerpVectors(points[i - 1], points[i], Math.min(1, s / len));
+        s -= len;
+    }
+    return out.copy(points[points.length - 1]);
+}
+
+const polylineLength = (points: THREE.Vector3[]) => points.reduce((sum, p, i) => (i ? sum + p.distanceTo(points[i - 1]) : 0), 0);
+
+/** Soft round glow for the current pulses, drawn once into a small canvas. */
+function glowTexture() {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d")!;
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, "rgba(255,240,200,1)");
+    grad.addColorStop(0.25, "rgba(255,210,120,0.55)");
+    grad.addColorStop(1, "rgba(255,190,90,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+}
+
+/** Pulses per trace, evenly spaced along it. */
+const PULSES = 3;
+
+type Trace = { points: THREE.Vector3[]; length: number };
+
+/** Moves the pulses along the traces and fades them, and the traces, with the contact. */
+function flowCurrent(traces: Trace[], pulses: (THREE.Object3D | null)[], lines: (DashLine | null)[], glow: number, xray: number, time: number) {
+    traces.forEach((trace, i) => {
+        const line = lines[i];
+        if (line) line.material.opacity = Math.min(1, 0.45 * xray + 0.5 * glow);
+        for (let k = 0; k < PULSES; k++) {
+            const pulse = pulses[i * PULSES + k];
+            if (!pulse) continue;
+            const phase = (time * 0.55 + k / PULSES) % 1;
+            along(trace.points, phase * trace.length, pulse.position);
+            // Each pulse swells in at the start of the trace and fades at its end.
+            const life = Math.sin(phase * Math.PI);
+            pulse.scale.setScalar(0.6 + 0.4 * life);
+            pulse.visible = glow > 0.01;
+            pulse.traverse((o) => {
+                const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+                if (m) m.opacity = glow * life;
+            });
+        }
+    });
+}
+
+type DashLine = THREE.Object3D & { material: THREE.Material & { opacity: number } };
+
 export function PressShot() {
     const rig = useRig();
     const cameraRef = useRef<THREE.PerspectiveCamera>(null);
     const target = useMemo(() => new THREE.Vector3(), []);
+    const traces = useMemo<Trace[]>(() => contactTraces(rig).map((points) => ({ points, length: polylineLength(points) })), [rig]);
+    const glowMap = useMemo(() => glowTexture(), []);
+    const pulseRefs = useRef<(THREE.Object3D | null)[]>([]);
+    const traceRefs = useRef<(DashLine | null)[]>([]);
+    const glowRef = useRef(0);
+
+    useEffect(() => () => glowMap.dispose(), [glowMap]);
+    const invalidate = useThree((s) => s.invalidate);
 
     useEffect(() => prepareXray(rig), [rig]);
 
-    useFrame(() => {
+    useFrame((frame, rawDt) => {
         const camera = cameraRef.current;
         if (!camera) return;
+        const dt = Math.min(rawDt, 0.05);
         const q = act.scenes.press;
         posePress(rig, q);
+
+        // The board traces surface with the x-ray; the current runs while the contact is
+        // closed, easing in and out rather than switching.
+        const xray = ease(clamp01((q - 0.02) / 0.2));
+        const closed = travelFromScroll(q) >= ACTUATION;
+        glowRef.current = damp(glowRef.current, closed ? 1 : 0, 6, dt);
+        flowCurrent(traces, pulseRefs.current, traceRefs.current, glowRef.current, xray, frame.clock.elapsedTime);
+        if (act.pressVisible && glowRef.current > 0.002) invalidate();
 
         // Close, from the contact side, just above the base rim: stem legs, spring and
         // gold leaf are all in view at once. A slow push-in over the scene.
@@ -606,6 +731,42 @@ export function PressShot() {
             <PerspectiveCamera ref={cameraRef} makeDefault fov={28} near={0.1} far={100} />
             <MonoStudio ambient={0.6} />
             <primitive object={rig.inst.scene} />
+            {traces.map((trace, i) => (
+                <group key={i}>
+                    {/* The copper trace: a hairline that warms up while current flows. */}
+                    <Line
+                        ref={(el) => {
+                            traceRefs.current[i] = el as unknown as DashLine | null;
+                        }}
+                        points={trace.points}
+                        color="#b89a5e"
+                        lineWidth={1.3}
+                        transparent
+                        opacity={0}
+                        depthTest={false}
+                        toneMapped={false}
+                        renderOrder={2}
+                    />
+                    {/* The current: glowing beads running along it, seen through the base. */}
+                    {Array.from({ length: PULSES }, (_, k) => (
+                        <group
+                            key={k}
+                            visible={false}
+                            ref={(el) => {
+                                pulseRefs.current[i * PULSES + k] = el;
+                            }}
+                        >
+                            <sprite scale={0.42} renderOrder={3}>
+                                <spriteMaterial map={glowMap} transparent depthTest={false} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+                            </sprite>
+                            <mesh renderOrder={4}>
+                                <sphereGeometry args={[0.028, 12, 12]} />
+                                <meshBasicMaterial color="#fff3d6" transparent depthTest={false} toneMapped={false} />
+                            </mesh>
+                        </group>
+                    ))}
+                </group>
+            ))}
         </>
     );
 }

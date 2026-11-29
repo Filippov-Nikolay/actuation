@@ -167,6 +167,8 @@ export default function Mechanism() {
             // Scenes borrowed from the other variants.
             const sc = act.scenes;
             sc.press = sectionProgress(pressRef.current, vh);
+            const pr = pressRef.current?.getBoundingClientRect();
+            act.pressVisible = !!pr && pr.bottom > 0 && pr.top < vh;
             sc.spring = sectionProgress(springRef.current, vh);
             sc.housing = sectionProgress(housingRef.current, vh);
             const travel = travelFromScroll(sc.press);

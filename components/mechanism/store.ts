@@ -18,6 +18,8 @@ export const act = {
     hero: 0,
     /** Scroll progress through the pinned scenes borrowed from the other variants, 0..1. */
     scenes: { press: 0, spring: 0, housing: 0 },
+    /** The press scene is on screen (its current pulse animates only then). */
+    pressVisible: false,
     /** Scroll progress through the pinned final plate, 0..1: drives the turntable. */
     ad: 0,
     /** The final plate fills the screen, so Space presses the switch there too. */
@@ -68,12 +70,23 @@ export function setPicked(key: CatalogKey | null) {
 /** Fraction of the hero scroll spent expanding the macro window to full screen. */
 export const EXPAND_END = 0.32;
 
+/** Scroll stops of the press scene: where the stem starts, reaches actuation, leaves it, bottoms out. */
+const PRESS_STOPS = { start: 0.22, actuate: 0.44, hold: 0.62, bottom: 0.88 };
+
 /**
  * Stem travel in the scroll-driven press scene, as a fraction of full travel. The stem
- * waits while the housings turn see-through (see PressShot), and the last stretch holds
- * bottom-out so it can be read before the scene moves on.
+ * waits while the housings turn see-through (see PressShot), then stops at the actuation
+ * point for a beat (the contacts close, the current runs) before going on to bottom out,
+ * which is held too so it can be read before the scene moves on.
  */
-export const travelFromScroll = (p: number) => Math.min(1, Math.max(0, (p - 0.24) / 0.64));
+export function travelFromScroll(p: number) {
+    const { start, actuate, hold, bottom } = PRESS_STOPS;
+    const half = 0.5; // ACTUATION, as a fraction of travel
+    if (p <= start) return 0;
+    if (p < actuate) return (half * (p - start)) / (actuate - start);
+    if (p < hold) return half;
+    return Math.min(1, half + ((1 - half) * (p - hold)) / (bottom - hold));
+}
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const unit = (v: number) => Math.min(1, Math.max(0, v));
