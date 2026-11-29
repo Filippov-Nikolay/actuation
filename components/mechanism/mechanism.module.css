@@ -1066,6 +1066,89 @@
     font-weight: 300;
 }
 
+/* ---- Housing panel and part tags ------------------------------------------------------- */
+
+/* Top right on desktop, opposite the section label; it arrives as the halves part. */
+.housingPanel {
+    position: absolute;
+    top: 9svh;
+    right: var(--gutter);
+    width: min(34vw, 480px);
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 700ms, transform 700ms;
+}
+
+.housingPanel.on {
+    opacity: 1;
+    transform: none;
+}
+
+.housingLead {
+    max-width: 36ch;
+    color: #45464a;
+    font-size: clamp(15px, 1.15vw, 18px);
+    font-weight: 400;
+    line-height: 1.55;
+}
+
+.housingSpecs {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr;
+    margin-top: 26px;
+    border-top: 1px solid rgba(11, 11, 12, 0.14);
+}
+
+.housingSpecs > div {
+    padding: 14px 12px 0 0;
+}
+
+.housingSpecs > div + div {
+    padding-left: 12px;
+    border-left: 1px solid rgba(11, 11, 12, 0.14);
+}
+
+.housingSpecs dt {
+    color: var(--dim);
+    font: 500 9px/1.5 var(--mono);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+}
+
+.housingSpecs dd {
+    margin-top: 8px;
+    color: var(--ink);
+    font-size: clamp(16px, 1.4vw, 21px);
+    font-weight: 300;
+    white-space: nowrap;
+}
+
+/* Fixed layer: tags are positioned in viewport pixels from the 3D projection. */
+.partTags {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+}
+
+.partTag {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 6px 10px;
+    border: 1px solid rgba(11, 11, 12, 0.5);
+    border-radius: 999px;
+    background: rgba(236, 235, 231, 0.88);
+    color: var(--ink);
+    font: 500 10px/1 var(--mono);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    opacity: 0;
+    translate: -50% -50%;
+    transition: opacity 400ms;
+}
+
 /* ---- Portrait ------------------------------------------------------------------------- */
 
 @media (orientation: portrait) {
@@ -1129,6 +1212,26 @@
     .springSpecs dd {
         margin-top: 8px;
         font-size: 17px;
+    }
+
+    /* Phone: the housing text sits under the section label, above the parts. */
+    .housingPanel {
+        top: calc(9svh + 32px);
+        left: var(--gutter);
+        right: var(--gutter);
+        width: auto;
+    }
+
+    .housingLead {
+        font-size: 15px;
+    }
+
+    .housingSpecs {
+        margin-top: 18px;
+    }
+
+    .housingSpecs dd {
+        font-size: 16px;
     }
 
     /* The scene captions wrap instead of running off the edge. */

@@ -37,6 +37,13 @@ export const act = {
     portrait: false,
     /** Spring height as assembled, in millimetres; measured from the model by SpringShot. */
     springMm: 0,
+    /** Housing footprint and assembled height in millimetres; measured by HousingShot. */
+    housingMm: { w: 0, d: 0, h: 0 },
+    /** Cover and base centres in the housing view, 0..1 from its top-left, for their tags. */
+    housingTags: {
+        cover: { x: 0, y: 0, ok: false },
+        base: { x: 0, y: 0, ok: false },
+    },
 };
 
 type Listener = () => void;

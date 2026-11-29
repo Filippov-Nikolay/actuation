@@ -905,6 +905,35 @@ function poseHousing(inst: SwitchInstance, s: number) {
     base.obj.position.x -= spread * s;
 }
 
+/** Measures the housing from the model: base footprint and the whole switch's height. */
+function publishHousingSize(inst: SwitchInstance) {
+    inst.scene.updateMatrixWorld(true);
+    const base = new THREE.Box3().setFromObject(inst.parts["housing base"].mesh);
+    const all = new THREE.Box3().setFromObject(inst.scene);
+    const size = base.getSize(new THREE.Vector3());
+    act.housingMm = {
+        w: size.x / UNITS_PER_MM,
+        d: size.z / UNITS_PER_MM,
+        h: (all.max.y - all.min.y) / UNITS_PER_MM,
+    };
+    emitAct();
+}
+
+/** Projects the cover and base centres into the view (0..1) for their HTML tags. */
+function projectHousingTags(inst: SwitchInstance, camera: THREE.Camera) {
+    const pairs: ["cover" | "base", PartName][] = [
+        ["cover", "upper housing"],
+        ["base", "housing base"],
+    ];
+    for (const [key, name] of pairs) {
+        BOX.setFromObject(inst.parts[name].mesh).getCenter(CENTER).project(camera);
+        const tag = act.housingTags[key];
+        tag.x = (CENTER.x + 1) / 2;
+        tag.y = (1 - CENTER.y) / 2;
+        tag.ok = CENTER.z < 1;
+    }
+}
+
 export function HousingShot() {
     const inst = useAnySwitch({ graphiteCover: true });
     const cameraRef = useRef<THREE.PerspectiveCamera>(null);
@@ -912,13 +941,19 @@ export function HousingShot() {
     const origin = useMemo(() => new THREE.Vector3(), []);
     const shadowPose = useRef(-1);
 
+    useEffect(() => publishHousingSize(inst), [inst]);
+
     useFrame(() => {
         const camera = cameraRef.current;
         if (!camera) return;
         const s = ease(clamp01(act.scenes.housing / 0.85));
         poseHousing(inst, s);
-        // Narrow screens step back so both halves stay in frame.
-        placeCamera(camera, origin, 0, 89.9, act.portrait ? 25 : 9.5);
+        // Narrow screens step back so both halves stay in frame, and aim a little past
+        // the parts so they sit in the middle of the space under the text.
+        origin.set(0, 0, act.portrait ? -1.3 : 0);
+        placeCamera(camera, origin, 0, 89.9, act.portrait ? 20 : 9.5);
+        camera.updateMatrixWorld();
+        projectHousingTags(inst, camera);
         if (keyRef.current && s !== shadowPose.current) {
             shadowPose.current = s;
             keyRef.current.shadow.needsUpdate = true;

@@ -35,7 +35,7 @@ const HERO_TEXT_START = 0.07;
 const HERO_TEXT_END = 0.2;
 
 /** Which DOM overlays need per-frame updates; written by the scroll handler. */
-const overlay = { callout: true, catalog: false };
+const overlay = { callout: true, catalog: false, housing: false };
 
 const CATALOG: { key: CatalogKey; title: string; text: string }[] = [
     { key: "stem", title: "Шток", text: "Фиолетовая деталь, которая ходит вместе с клавишей. Её боковая ножка держит контактную пластину отведённой, пока клавиша наверху." },
@@ -122,6 +122,10 @@ export default function Mechanism() {
     const springLineRef = useRef<SVGLineElement>(null);
     const springReadoutRef = useRef<HTMLSpanElement>(null);
     const [springInfo, setSpringInfo] = useState(false);
+    const [housingInfo, setHousingInfo] = useState(false);
+    const housingViewRef = useRef<HTMLDivElement>(null);
+    const coverTagRef = useRef<HTMLSpanElement>(null);
+    const baseTagRef = useRef<HTMLSpanElement>(null);
     const [captions, setCaptions] = useState({ spring: false, housing: false });
     const [expanded, setExpanded] = useState(false);
     const [scrolled, setScrolled] = useState(false);
@@ -199,6 +203,9 @@ export default function Mechanism() {
             springLineRef.current?.setAttribute("y2", String(y));
             if (springReadoutRef.current) springReadoutRef.current.textContent = (press * TRAVEL_MM).toFixed(1);
             setSpringInfo(sc.spring > 0.3);
+            const hr = housingRef.current?.getBoundingClientRect();
+            overlay.housing = !!hr && hr.bottom > 0 && hr.top < vh;
+            setHousingInfo(sc.housing > 0.12);
             const springOn = sc.spring > 0.55;
             const housingOn = sc.housing > 0.35;
             setCaptions((c) => (c.spring === springOn && c.housing === housingOn ? c : { spring: springOn, housing: housingOn }));
@@ -273,6 +280,23 @@ export default function Mechanism() {
                 shownTravel = act.travel;
                 gaugeRef.current?.style.setProperty("--travel", String(act.travel));
                 if (readoutRef.current) readoutRef.current.textContent = (act.travel * TRAVEL_MM).toFixed(1);
+            }
+            // Tags riding on the two housing halves as they part.
+            if (overlay.housing) {
+                const box = housingViewRef.current?.getBoundingClientRect();
+                const parted = act.scenes.housing > 0.12;
+                const tags: [HTMLSpanElement | null, { x: number; y: number; ok: boolean }][] = [
+                    [coverTagRef.current, act.housingTags.cover],
+                    [baseTagRef.current, act.housingTags.base],
+                ];
+                for (const [el, tag] of tags) {
+                    if (!el || !box) continue;
+                    el.style.transform = `translate(${box.left + tag.x * box.width}px, ${box.top + tag.y * box.height}px)`;
+                    el.style.opacity = parted && tag.ok ? "1" : "0";
+                }
+            } else {
+                if (coverTagRef.current) coverTagRef.current.style.opacity = "0";
+                if (baseTagRef.current) baseTagRef.current.style.opacity = "0";
             }
             // Numbered callouts on the catalog parts, only while the catalog is on screen.
             if (!overlay.catalog && !markersShown) return;
@@ -606,16 +630,46 @@ export default function Mechanism() {
                 {/* 5. Housing from straight above (from VIOLET / 01) */}
                 <section ref={housingRef} className={`${s.pinned} ${s.onPaper}`}>
                     <div className={s.sticky}>
-                        <View className={s.fill}>
-                            <Suspense fallback={null}>
-                                <HousingShot />
-                                <Warmup />
-                            </Suspense>
-                        </View>
+                        <div ref={housingViewRef} className={s.fill}>
+                            <View className={s.fill}>
+                                <Suspense fallback={null}>
+                                    <HousingShot />
+                                    <Warmup />
+                                </Suspense>
+                            </View>
+                        </div>
                         <p className={`${s.sectionLabel} ${s.sceneLabel}`}>05 — Корпус</p>
+                        {/* What the two halves do, with figures measured from the model. */}
+                        <div className={`${s.housingPanel} ${housingInfo ? s.on : ""}`}>
+                            <p className={s.housingLead}>Крышка и основание сходятся на защёлках и держат всё внутри: шток, пружину и контакты.</p>
+                            <dl className={s.housingSpecs}>
+                                <div>
+                                    <dt>Габарит</dt>
+                                    <dd>{state.housingMm.w ? `${state.housingMm.w.toFixed(1)} × ${state.housingMm.d.toFixed(1)} мм` : "—"}</dd>
+                                </div>
+                                <div>
+                                    <dt>Высота</dt>
+                                    <dd>{state.housingMm.h ? `${state.housingMm.h.toFixed(1)} мм` : "—"}</dd>
+                                </div>
+                                <div>
+                                    <dt>Материал</dt>
+                                    <dd>Нейлон · ПК</dd>
+                                </div>
+                            </dl>
+                        </div>
                         <p className={`${s.caption} ${captions.housing ? s.on : ""}`}>Всё на своём месте.</p>
                     </div>
                 </section>
+
+                {/* Tags on the housing halves: a fixed layer positioned from the 3D projection. */}
+                <div className={s.partTags} aria-hidden>
+                    <span ref={coverTagRef} className={s.partTag}>
+                        Крышка
+                    </span>
+                    <span ref={baseTagRef} className={s.partTag}>
+                        Основание
+                    </span>
+                </div>
 
                 {/* 6. Final plate: a turntable on scroll, and one last press */}
                 <section ref={adRef} className={s.ad}>
