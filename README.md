@@ -1,44 +1,20 @@
 # Switch Model
 
 Landing experiments around a single 3D mechanical keyboard switch, built with
-Next.js and React Three Fiber. The home page lists every variant.
+Next.js and React Three Fiber. The home page lists the variants.
 
 | Route | What it is |
 | --- | --- |
-| `/` | Index of all variants |
-| `/actuation-mono` | "Точка срабатывания", monochrome edition (current favorite) |
-| `/actuation` | "Точка срабатывания", the first graphite and violet version |
+| `/` | Index of the variants |
+| `/actuation-mono` | "Точка срабатывания", one press seen from outside and inside (main) |
 | `/violet` | VIOLET / 01, a product campaign page |
-| `/esc` | ESC ROOM, a quest inside one key |
 | `/switch` | "До первой буквы", the scroll-driven landing |
-| `/viewer` | Bare model viewer: hover to explode, drag to orbit |
 
-## N°01 — "Точка срабатывания", monochrome edition (`/actuation-mono`)
+## "Точка срабатывания" (`/actuation-mono`)
 
-The same mechanics as `/actuation`, restyled as a strict black-and-white catalog
-plate. Only the page goes monochrome; the switch keeps its violet base and stem,
-graphite cover and gold contacts, which are the only color on the page.
-
-- **Palette and type:** ink `#0B0B0C`, paper `#ECEBE7` and greys; Manrope with IBM
-  Plex Mono for labels. A hairline frame with corner marks (N°01, Mechanical switch,
-  Violet / Graphite) runs around the viewport.
-- **Hero:** a live travel gauge under the SPACE key marks the actuation point on
-  the scale.
-- **"02 — В цифрах":** full travel, actuation point, part count and contact gap,
-  all measured from the model.
-- **Catalog on paper:** numbered callouts ride on the parts; unpicked parts fade
-  toward the backdrop.
-- **Final plate:** pinned over a scroll turntable on a glossy graphite floor under
-  a spotlight, with a spec grid and one last press.
-
-Every View warms up its shaders right after load (drei's `<Preload>` only compiles
-the root scene, not the portal scenes of Views), and the spot shadow is redrawn
-only when the press moves the switch.
-
-## "Точка срабатывания" (`/actuation`)
-
-A restrained, industrial-design page on graphite: one press shown at once from the
-outside and from inside the housing.
+A strict black-and-white catalog plate: one press shown at once from the outside
+and from inside the housing. Only the page is monochrome; the switch keeps its
+violet base and stem, graphite cover and gold contacts, the only color on the page.
 
 1. **Two cameras, one press.** A large, motionless assembled switch, and a small macro
    window on the two gold contact pads with a dashed callout to their place on the
@@ -51,7 +27,18 @@ outside and from inside the housing.
    right.
 3. **Engineering catalog.** Four rows (stem, housing, spring, contact group); picking
    one turns the camera to that part and dims the rest.
-4. **Ad frame.** The assembled switch on a matte graphite plane next to "VIOLET 01".
+4. **Final plate.** Pinned over a scroll turntable, the assembled switch on a glossy
+   graphite floor under a spotlight, with a spec grid and one last press.
+
+- **Palette and type:** ink `#0B0B0C`, paper `#ECEBE7` and greys; Manrope with IBM
+  Plex Mono for labels. A hairline frame with corner marks (N°01, Mechanical switch,
+  Violet / Graphite) runs around the viewport.
+- **Hero:** a live travel gauge under the SPACE key marks the actuation point on
+  the scale.
+- **"02 — В цифрах":** full travel, actuation point, part count and contact gap,
+  all measured from the model.
+- **Catalog on paper:** numbered callouts ride on the parts; unpicked parts fade
+  toward the backdrop.
 
 The GLB stores the contact group as one mesh, but it consists of four loose pieces:
 the fixed leaf, the moving leaf and a pad on each. `contactLeaves.ts` splits it by
@@ -61,6 +48,10 @@ own leg is what holds the leaf open at rest, as in a real MX-style switch.
 
 A single driver advances the press once per frame so both views always show the same
 moment; like VIOLET / 01, all shots render through drei `<View>`s on one canvas.
+
+Every View warms up its shaders right after load (drei's `<Preload>` only compiles
+the root scene, not the portal scenes of Views), and the spot shadow is redrawn
+only when the press moves the switch.
 
 ## VIOLET / 01 (`/violet`)
 
@@ -87,25 +78,6 @@ element, so the page needs a single WebGL context. Each shot clones a prepared
 master switch (shared geometry, own materials). The canvas is cleared manually every
 frame because `preserveDrawingBuffer` (needed to save the poster) disables the
 browser's implicit clear.
-
-## ESC ROOM (`/esc`)
-
-1. **A strange window.** A system window says "press Esc to exit". The dark frame
-   around the screen is really the latch loop of the switch's top housing; the
-   "desktop" inside it is a self-lit plane in the 2.4:1 opening.
-2. **The reveal.** Esc (or the close box) collapses the window, the caret stays
-   hanging, and the camera slides sideways along a spline so the near edge of the
-   frame overlaps the far one before it pulls out to the exploded switch.
-3. **Hold to assemble.** Holding the button (or Space) brings the parts together in
-   order: contact leaf, spring, cover, stem. Releasing eases them apart. The last
-   stretch resists, holds still for a beat, then the latches snap ("tak") and an
-   Esc keycap, the only extra 3D part, drops onto the stem.
-4. **The real Esc.** Pressing Esc again depresses the keycap and closes the whole
-   page like one window, landing on a home screen (a stand-in for the portfolio
-   main page) where a small violet Esc key leads back inside.
-
-On portrait screens the opening only spans a band, so the rest is masked until the
-camera moves; otherwise the trick would show before the reveal.
 
 ## "До первой буквы" (`/switch`)
 
@@ -143,13 +115,10 @@ Other scripts: `npm run build`, `npm start`, `npm run lint`.
 | `components/landing/Stage.tsx` | The single 3D canvas: camera choreography, press, x-ray, explode, part picking |
 | `components/landing/Finale.tsx` | Rhythm recording, strip and replay |
 | `components/landing/story.ts` | Shared mutable story state read by the 3D scene every frame |
-| `components/actuation/` | "Точка срабатывания": shots, press driver, contact leaf split, page |
-| `components/actuation-mono/` | Its monochrome edition (reuses the contact leaf split) |
+| `components/actuation-mono/` | "Точка срабатывания": shots, press driver, contact leaf split, page |
 | `components/violet/` | VIOLET / 01: shots, shared state, keycap shadow mask, page |
-| `components/esc/` | ESC ROOM: quest state, 3D stage and camera director, desktop texture, procedural keycap |
 | `components/switch/instance.ts` | Independent switch copies for multi-shot pages (shared geometry, own materials) |
 | `components/switch/sound.ts` | Synthesized switch sounds (press, release, latch snap) |
-| `components/SwitchViewer.tsx` | The standalone viewer at `/viewer` |
 | `public/models/switch.glb` | Switch model exported from Blender |
 | `public/hdri/studio.hdr` | Studio environment map used for lighting and reflections |
 
@@ -174,8 +143,9 @@ Other scripts: `npm run build`, `npm start`, `npm run lint`.
 
 ## Performance notes
 
-Measured for the viewer on integrated Intel Iris Xe at 1400x900, device pixel
-ratio 1.5: about 13 ms per frame. The landing uses the same setup.
+Measured for the first model viewer (since removed) on integrated Intel Iris Xe
+at 1400x900, device pixel ratio 1.5: about 13 ms per frame. The landings use the
+same setup.
 
 - `frameloop="demand"`: frames are rendered only while something changes
   (scroll, key press, orbit, animation). An idle page costs nothing.
@@ -185,8 +155,8 @@ ratio 1.5: about 13 ms per frame. The landing uses the same setup.
 - No post-processing. Screen-space AO alone cost about 45 ms per frame and was
   barely visible on the dark backdrop. Tone mapping and MSAA are native to the
   renderer, and the vignette is a CSS gradient.
-- Hover raycasts go through a BVH (`<Bvh>`), and shaders are precompiled
-  (`<Preload all />`).
+- Hover raycasts go through a BVH (`<Bvh>`), and shaders are precompiled before
+  a scene comes on screen.
 
 ## Credits
 

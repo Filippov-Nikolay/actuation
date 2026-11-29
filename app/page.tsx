@@ -8,11 +8,8 @@ export const metadata: Metadata = {
 
 const VARIANTS = [
     { href: "/actuation-mono", title: "Точка срабатывания", note: "Графит и бумага, строгая ч/б версия. Текущая основная." },
-    { href: "/actuation", title: "Точка срабатывания", note: "Первая версия: графит и фиолетовый." },
     { href: "/violet", title: "VIOLET / 01", note: "Продуктовая кампания: постер из одного нажатия." },
-    { href: "/esc", title: "ESC ROOM", note: "Квест внутри одной клавиши." },
     { href: "/switch", title: "До первой буквы", note: "Скролл-история одного нажатия." },
-    { href: "/viewer", title: "Просмотрщик", note: "Модель целиком: наведи, чтобы разобрать." },
 ];
 
 export default function Home() {
