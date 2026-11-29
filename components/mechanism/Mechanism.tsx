@@ -20,6 +20,16 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const dpr: [number, number] = [1, 1.5];
 const ease = (t: number) => t * t * (3 - 2 * t);
 
+/** "нажатие / нажатия / нажатий" for a count. */
+function pluralPresses(n: number) {
+    const tens = n % 100;
+    const ones = n % 10;
+    if (tens >= 11 && tens <= 14) return "нажатий";
+    if (ones === 1) return "нажатие";
+    if (ones >= 2 && ones <= 4) return "нажатия";
+    return "нажатий";
+}
+
 /** Hero scroll range over which the headline fades; Space works until it is gone. */
 const HERO_TEXT_START = 0.07;
 const HERO_TEXT_END = 0.2;
@@ -399,7 +409,10 @@ export default function Mechanism() {
                                     <span>{TRAVEL_MM.toFixed(0)}</span>
                                 </div>
                             </div>
-                            {presses > 2 && <p className={s.rhythm}>{presses} нажатий</p>}
+                            {/* Always in the layout (the centred text would jump otherwise); it fades in from the third press. */}
+                            <p className={`${s.rhythm} ${presses > 2 ? s.rhythmOn : ""}`} aria-hidden={presses <= 2}>
+                                {presses} {pluralPresses(presses)}
+                            </p>
                         </div>
 
                         <svg className={s.callout} aria-hidden>

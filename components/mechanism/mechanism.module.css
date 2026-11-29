@@ -204,6 +204,14 @@
     color: var(--grey);
     font: 500 11px/1 var(--mono);
     letter-spacing: 0.16em;
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 600ms, transform 600ms;
+}
+
+.rhythmOn {
+    opacity: 1;
+    transform: none;
 }
 
 .scrollCue {
