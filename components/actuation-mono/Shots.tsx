@@ -85,8 +85,12 @@ function pose(rig: Rig, travel: number, closure: number, explode: (name: PartNam
     rig.leafPivot.quaternion.setFromAxisAngle(rig.leafAxis, rig.closeAngle * closure);
 }
 
-/** Parts that would block a close look at the contact pads. */
-const OCCLUDERS: PartName[] = ["housing base", "upper housing", "spring"];
+/**
+ * Parts kept out of the close look at the contact pads: the housings and spring would
+ * block it, and the stem's leg, modelled slightly overlapping the leaf, would show
+ * cutting through the gold at this magnification.
+ */
+const OCCLUDERS: PartName[] = ["housing base", "upper housing", "spring", "Stem"];
 
 /** Puts the occluders in the transparent pass once, so fading them never recompiles. */
 function prepareOccluders(rig: Rig) {
@@ -282,8 +286,8 @@ export function MacroShot() {
         const rest = ease(clamp01((out - 0.25) / 0.6));
         pose(rig, act.travel, act.closure, (name) => (name === "Gold cross point" ? leafOut : rest));
 
-        // Up close the housings and spring would block the view of the pads; they fade in
-        // as the leaf (and the camera with it) clears the base.
+        // Up close only the contact group is shown; the rest fades in as the leaf (and
+        // the camera with it) clears the base.
         fadeOccluders(rig, ease(clamp01((leafOut - 0.45) / 0.5)));
 
         gapWorld(rig, gap);
