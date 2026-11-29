@@ -8,8 +8,6 @@ let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
 let enabled = false;
 
-export const isSoundEnabled = () => enabled;
-
 export function setSoundEnabled(on: boolean) {
     enabled = on;
     if (!on) return;
