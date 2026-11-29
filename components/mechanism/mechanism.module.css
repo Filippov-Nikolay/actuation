@@ -324,10 +324,13 @@
 
 /* ---- Catalog: an inverted, paper-white plate ----------------------------------------- */
 
-/* Pinned for one screen per part; the scroll steps through them. */
+/*
+ * Pinned while the scroll steps through the parts: one screen to settle in, then about
+ * one and a half screens per part, so a single flick of the wheel cannot skip one.
+ */
 .catalog {
     position: relative;
-    height: 440svh;
+    height: calc(100svh + 4 * 150svh);
     color: var(--ink);
 }
 
